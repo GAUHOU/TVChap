@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, AdminUser, Country, getSavedUser, getTokens } from "../lib/api";
 import { showActionFeedback } from "../lib/action-feedback";
 import { AdminShell } from "../ui/AdminShell";
+import { DataTable } from "../ui/DataTable";
 import { Modal } from "../ui/Modal";
 import { PlusIcon, SearchIcon, XIcon } from "../ui/Icons";
 import { countryFlag, countryOptions } from "../lib/country-options";
@@ -147,9 +148,88 @@ export default function CountriesPage() {
         <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button form="country-create-form" type="submit" className="primary-button" disabled={saving || !selectedCountry || existingCountryCodes.has(selectedCountry.code)}>{saving ? "Enregistrement…" : "Créer le pays"}</button></div>
       </section>}
     </Modal>}
-    <section className="card full-table-card">
-      <div className="list-toolbar"><div><h2>Tous les pays</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher un pays" placeholder="Rechercher…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
-      {loading ? <div className="empty-state">Chargement des pays…</div> : shown.length === 0 ? <div className="empty-state">{countries.length ? "Aucun pays ne correspond à cette recherche." : "Aucun pays dans le catalogue pour le moment."}</div> : <div className="table-wrap"><table><thead><tr><th>PAYS</th><th>CODE ISO</th><th>IDENTIFIANT</th><th>CHAÎNES GRATUITES ACTIVES</th><th>STATUT</th><th>ACTIONS</th></tr></thead><tbody>{shown.map((country) => <tr key={country.id}><td><span className="country-row-flag" aria-hidden="true">{countryFlag(country.code)}</span><span className="channel-name">{country.name}</span></td><td><span className="country-code">{country.code}</span></td><td>{country.slug}</td><td><strong>{country.active_free_channels ?? 0}</strong> / 5</td><td><span className={`badge ${country.is_active ? "badge-free" : "badge-muted"}`}>{country.is_active ? "Actif" : "À configurer"}</span></td><td><button type="button" className={`table-action ${country.is_active ? "deactivate" : "activate"}`} disabled={updatingId === country.id} onClick={() => setCountryActive(country, !country.is_active)}>{updatingId === country.id ? "Mise à jour…" : country.is_active ? "Désactiver" : "Activer"}</button></td></tr>)}</tbody></table></div>}
-    </section>
+    <DataTable
+      title="Tous les pays"
+      rows={shown}
+      totalCount={countries.length}
+      getRowId={(country) => country.id}
+      loading={loading}
+      loadingLabel="Chargement des pays…"
+      emptyLabel={countries.length ? "Aucun pays ne correspond à cette recherche." : "Aucun pays dans le catalogue pour le moment."}
+      searchQuery={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="Rechercher un pays, code ISO…"
+      searchAriaLabel="Rechercher un pays"
+      exportFilename="tvchap-pays.csv"
+      bulkActions={[
+        {
+          label: "Activer la sélection",
+          tone: "activate",
+          onRun: async (selected) => {
+            for (const c of selected.filter((item) => !item.is_active)) {
+              await setCountryActive(c, true);
+            }
+          },
+        },
+        {
+          label: "Désactiver la sélection",
+          tone: "deactivate",
+          onRun: async (selected) => {
+            for (const c of selected.filter((item) => item.is_active)) {
+              await setCountryActive(c, false);
+            }
+          },
+        },
+      ]}
+      columns={[
+        {
+          key: "name",
+          header: "PAYS",
+          sortValue: (c) => c.name,
+          render: (country) => (
+            <>
+              <span className="country-row-flag" aria-hidden="true">{countryFlag(country.code)}</span>
+              <span className="channel-name">{country.name}</span>
+            </>
+          ),
+        },
+        {
+          key: "code",
+          header: "CODE ISO",
+          sortValue: (c) => c.code,
+          render: (country) => <span className="country-code">{country.code}</span>,
+        },
+        {
+          key: "slug",
+          header: "IDENTIFIANT",
+          sortValue: (c) => c.slug,
+          render: (country) => country.slug,
+        },
+        {
+          key: "free_count",
+          header: "CHAÎNES GRATUITES ACTIVES",
+          sortValue: (c) => c.active_free_channels ?? 0,
+          render: (country) => <><strong>{country.active_free_channels ?? 0}</strong> / 5</>,
+        },
+        {
+          key: "status",
+          header: "STATUT",
+          sortValue: (c) => (c.is_active ? "Actif" : "À configurer"),
+          render: (country) => (
+            <span className={`badge ${country.is_active ? "badge-free" : "badge-muted"}`}>{country.is_active ? "Actif" : "À configurer"}</span>
+          ),
+        },
+        {
+          key: "actions",
+          header: "ACTIONS",
+          align: "right",
+          render: (country) => (
+            <button type="button" className={`table-action ${country.is_active ? "deactivate" : "activate"}`} disabled={updatingId === country.id} onClick={() => setCountryActive(country, !country.is_active)}>
+              {updatingId === country.id ? "Mise à jour…" : country.is_active ? "Désactiver" : "Activer"}
+            </button>
+          ),
+        },
+      ]}
+    />
   </AdminShell>;
 }

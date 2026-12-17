@@ -341,52 +341,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _menuCard([
                   _MenuItem(
                     'Mes informations',
-                    Icons.person_outline_rounded,
+                    TvChapIcons.user,
                     () => _open(_ProfilePage.edit),
                   ),
                   _MenuItem(
                     'Mon abonnement',
-                    Icons.mail_outline_rounded,
+                    TvChapIcons.crown,
                     () => _open(_ProfilePage.subscriptions),
                   ),
                   _MenuItem(
                     'Mes paiements',
-                    Icons.credit_card_rounded,
+                    TvChapIcons.creditCard,
                     () => _open(_ProfilePage.payments),
                   ),
                   _MenuItem(
                     'Ma consommation Internet',
-                    Icons.data_usage_rounded,
+                    TvChapIcons.barChart,
                     () => _open(_ProfilePage.usage),
                   ),
                   _MenuItem(
                     'Mes favoris',
-                    Icons.favorite_outline_rounded,
+                    TvChapIcons.heart,
                     () => widget.onOpenTab(2),
                   ),
                   _MenuItem(
                     'Mon historique',
-                    Icons.history_rounded,
+                    TvChapIcons.history,
                     () => widget.onOpenTab(3),
                   ),
                   _MenuItem(
                     'Paramètres',
-                    Icons.settings_outlined,
+                    TvChapIcons.settings,
                     () => _open(_ProfilePage.settings),
                   ),
                   _MenuItem(
                     'Notifications',
-                    Icons.notifications_none_rounded,
+                    TvChapIcons.bell,
                     () => _open(_ProfilePage.notifications),
                   ),
                   _MenuItem(
                     'Appareils connectés',
-                    Icons.devices_other_rounded,
+                    TvChapIcons.smartphone,
                     () => _open(_ProfilePage.devices),
                   ),
                   _MenuItem(
                     'Demander la suppression du compte',
-                    Icons.person_remove_alt_1_rounded,
+                    TvChapIcons.userX,
                     _requestDeletion,
                   ),
                 ]),
@@ -461,9 +461,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 5),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.call_rounded,
-                        size: 14,
+                      const TvChapIcon(
+                        TvChapIcons.phone,
+                        size: 13,
                         color: _profileMuted,
                       ),
                       const SizedBox(width: 5),
@@ -541,16 +541,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.workspace_premium_rounded,
-                    color: const Color(0xFFFFC94A),
-                    size: 27,
+                  const TvChapIcon(
+                    TvChapIcons.crown,
+                    color: Color(0xFFFFC94A),
+                    size: 25,
                   ),
-                  const SizedBox(height: 2),
-                  const Icon(
-                    Icons.schedule_rounded,
+                  const SizedBox(height: 3),
+                  const TvChapIcon(
+                    TvChapIcons.clock,
                     color: Colors.white,
-                    size: 19,
+                    size: 17,
                   ),
                 ],
               ),
@@ -617,10 +617,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
-              Icons.chevron_right_rounded,
+            const TvChapIcon(
+              TvChapIcons.chevronRight,
               color: Colors.white,
-              size: 23,
+              size: 20,
             ),
           ],
         ),
@@ -657,7 +657,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
-            Icon(item.icon, color: _profileNavy, size: 22),
+            SizedBox(
+              width: 24,
+              child: Center(
+                child: TvChapIcon(item.icon, color: _profileNavy, size: 20),
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -834,7 +839,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : null,
         decoration: _profileInputDecoration(
           'Pays de résidence',
-          Icons.public_rounded,
+          TvChapIcons.globe,
         ),
         items: _countries
             .map(
@@ -860,7 +865,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.public_rounded, color: _profileNavy, size: 21),
+            const TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -874,7 +879,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: _profileMuted),
+            const TvChapIcon(
+              TvChapIcons.chevronDown,
+              color: _profileMuted,
+              size: 18,
+            ),
           ],
         ),
       ),
@@ -887,7 +896,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         initialValue: _language,
         decoration: _profileInputDecoration(
           'Langue préférée',
-          Icons.language_rounded,
+          TvChapIcons.globe,
         ),
         items: const [
           DropdownMenuItem(value: 'fr', child: Text('Français')),
@@ -909,7 +918,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.language_rounded, color: _profileNavy, size: 21),
+            const TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -931,17 +940,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: _profileMuted),
+            const TvChapIcon(
+              TvChapIcons.chevronDown,
+              color: _profileMuted,
+              size: 18,
+            ),
           ],
         ),
       ),
     );
   }
 
-  InputDecoration _profileInputDecoration(String label, IconData icon) =>
+  InputDecoration _profileInputDecoration(String label, TvChapIcons icon) =>
       InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: _profileNavy, size: 21),
+        prefixIcon: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: TvChapIcon(icon, color: _profileNavy, size: 20),
+          ),
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
+        ),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -987,10 +1010,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const CircleAvatar(
                       radius: 34,
                       backgroundColor: Color(0xFFD8F5DF),
-                      child: Icon(
-                        Icons.check_rounded,
+                      child: TvChapIcon(
+                        TvChapIcons.check,
                         color: Color(0xFF139447),
-                        size: 40,
+                        size: 34,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1054,7 +1077,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _emptyCard(
             'Aucun abonnement',
             'Votre historique d’abonnement sera affiché ici.',
-            Icons.calendar_month_rounded,
+            TvChapIcons.calendar,
           )
         else
           ..._subscriptions.map(_subscriptionTile),
@@ -1069,7 +1092,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _emptyCard(
             'Aucun paiement',
             'Les transactions apparaîtront après votre premier paiement.',
-            Icons.credit_card_rounded,
+            TvChapIcons.creditCard,
           )
         else
           ..._payments.take(3).map(_paymentTile),
@@ -1090,10 +1113,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const CircleAvatar(
               radius: 36,
               backgroundColor: Color(0xFFDCEBDD),
-              child: Icon(
-                Icons.workspace_premium_rounded,
+              child: TvChapIcon(
+                TvChapIcons.crown,
                 color: Color(0xFF158B4A),
-                size: 39,
+                size: 34,
               ),
             ),
             const SizedBox(width: 14),
@@ -1157,9 +1180,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 12),
             ..._plans.map(
               (plan) => ListTile(
-                leading: const Icon(
-                  Icons.workspace_premium_rounded,
+                leading: const TvChapIcon(
+                  TvChapIcons.crown,
                   color: _profileBlue,
+                  size: 22,
                 ),
                 title: Text(plan['name'] as String? ?? 'Formule TVChap'),
                 subtitle: Text(
@@ -1200,10 +1224,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const CircleAvatar(
             radius: 21,
             backgroundColor: _profilePale,
-            child: Icon(
-              Icons.calendar_month_rounded,
+            child: TvChapIcon(
+              TvChapIcons.calendar,
               color: _profileNavy,
-              size: 21,
+              size: 20,
             ),
           ),
           const SizedBox(width: 10),
@@ -1238,7 +1262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _emptyCard(
               'Aucun paiement',
               'Vos transactions s’afficheront ici.',
-              Icons.credit_card_rounded,
+              TvChapIcons.creditCard,
             ),
           ]
         : _payments.map(_paymentTile).toList(),
@@ -1261,9 +1285,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const CircleAvatar(
             radius: 22,
             backgroundColor: Color(0xFFFFF0C5),
-            child: Icon(
-              Icons.account_balance_wallet_rounded,
+            child: TvChapIcon(
+              TvChapIcons.wallet,
               color: _profileNavy,
+              size: 20,
             ),
           ),
           const SizedBox(width: 10),
@@ -1315,19 +1340,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _emptyCard(
           'Consommation Internet',
           '${_formatBytes(totalBytes)} utilisés sur ${_history.length} lectures',
-          Icons.data_usage_rounded,
+          TvChapIcons.barChart,
         ),
         const SizedBox(height: 14),
         _statRow(
           'Temps de visionnage',
           _formatDuration(totalSeconds),
-          Icons.schedule_rounded,
+          TvChapIcons.clock,
         ),
         const SizedBox(height: 8),
         _statRow(
           'Historique des lectures',
           '${_history.length} chaînes',
-          Icons.live_tv_rounded,
+          TvChapIcons.liveTv,
         ),
         const SizedBox(height: 12),
         const Text(
@@ -1348,7 +1373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _emptyCard(
                 'Aucune notification',
                 'Vos notifications TVChap apparaîtront ici.',
-                Icons.notifications_none_rounded,
+                TvChapIcons.bell,
               ),
             ]
           : _notifications.map((item) => _notificationTile(item)).toList(),
@@ -1370,9 +1395,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.notifications_active_outlined,
+            const TvChapIcon(
+              TvChapIcons.bell,
               color: _profileBlue,
+              size: 21,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1428,7 +1454,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _emptyCard(
               'Aucun appareil connecté',
               'Les appareils seront listés après leur enregistrement auprès de TVChap.',
-              Icons.devices_other_rounded,
+              TvChapIcons.smartphone,
             ),
           ]
         : _devices.map((device) => _deviceTile(device)).toList(),
@@ -1446,7 +1472,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         const CircleAvatar(
           backgroundColor: _profilePale,
-          child: Icon(Icons.phone_android_rounded, color: _profileNavy),
+          child: TvChapIcon(
+            TvChapIcons.smartphone,
+            color: _profileNavy,
+            size: 20,
+          ),
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -1481,17 +1511,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _menuCard([
         _MenuItem(
           'Modifier mon profil',
-          Icons.person_outline_rounded,
+          TvChapIcons.user,
           () => _open(_ProfilePage.edit),
         ),
         _MenuItem(
           'Gérer les notifications',
-          Icons.notifications_none_rounded,
+          TvChapIcons.bell,
           () => _open(_ProfilePage.notifications),
         ),
         _MenuItem(
           'Appareils connectés',
-          Icons.devices_other_rounded,
+          TvChapIcons.smartphone,
           () => _open(_ProfilePage.devices),
         ),
       ]),
@@ -1499,7 +1529,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _emptyCard(
         'Langue préférée',
         _language == 'fr' ? 'Français' : 'English',
-        Icons.language_rounded,
+        TvChapIcons.globe,
       ),
     ],
   );
@@ -1547,7 +1577,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  Widget _emptyCard(String title, String description, IconData icon) =>
+  Widget _emptyCard(String title, String description, TvChapIcons icon) =>
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -1559,7 +1589,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             CircleAvatar(
               backgroundColor: _profilePale,
-              child: Icon(icon, color: _profileBlue),
+              child: TvChapIcon(icon, color: _profileBlue, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1589,7 +1619,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
 
-  Widget _statRow(String label, String value, IconData icon) => Container(
+  Widget _statRow(String label, String value, TvChapIcons icon) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -1598,7 +1628,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
     child: Row(
       children: [
-        Icon(icon, color: _profileBlue),
+        TvChapIcon(icon, color: _profileBlue, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -1624,7 +1654,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const Icon(Icons.cloud_off_rounded, color: _profileMuted, size: 38),
+        const TvChapIcon(
+          TvChapIcons.cloudOff,
+          color: _profileMuted,
+          size: 36,
+        ),
         const SizedBox(height: 10),
         Text(
           message,
@@ -1692,7 +1726,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   };
 
   String _countryFlag(String code) => code.length != 2
-      ? '🌍'
+      ? code.toUpperCase()
       : code
             .toUpperCase()
             .codeUnits
@@ -1704,7 +1738,7 @@ class _MenuItem {
   const _MenuItem(this.title, this.icon, this.action);
 
   final String title;
-  final IconData icon;
+  final TvChapIcons icon;
   final VoidCallback action;
 }
 

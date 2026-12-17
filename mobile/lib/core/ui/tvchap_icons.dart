@@ -8,9 +8,11 @@ enum TvChapIcons {
   chevronDown,
   chevronUp,
   close,
+  check,
   refresh,
   user,
   userFilled,
+  userX,
   lock,
   lockClock,
   mail,
@@ -59,6 +61,13 @@ enum TvChapIcons {
   infoFilled,
   signal,
   hd,
+  crown,
+  creditCard,
+  wallet,
+  calendar,
+  barChart,
+  smartphone,
+  cloudOff,
   radioOff,
   radioChecked,
   liveDot,
@@ -71,7 +80,7 @@ class TvChapIcon extends StatelessWidget {
     super.key,
     this.size,
     this.color,
-    this.strokeWidth = 1.85,
+    this.strokeWidth = 2.0,
   });
 
   final TvChapIcons icon;
@@ -181,6 +190,15 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawLine(const Offset(18, 6), const Offset(6, 18), stroke);
         canvas.drawLine(const Offset(6, 6), const Offset(18, 18), stroke);
 
+      case TvChapIcons.check:
+        canvas.drawPath(
+          Path()
+            ..moveTo(20, 6)
+            ..lineTo(9, 17)
+            ..lineTo(4, 12),
+          stroke,
+        );
+
       case TvChapIcons.refresh:
         canvas.drawArc(
           Rect.fromCircle(center: const Offset(12, 12), radius: 8.5),
@@ -198,31 +216,61 @@ class _TvChapIconPainter extends CustomPainter {
         );
 
       case TvChapIcons.user:
-        canvas.drawCircle(const Offset(12, 8), 4, stroke);
+        canvas.drawCircle(const Offset(12, 7.5), 3.8, stroke);
         canvas.drawPath(
           Path()
-            ..moveTo(5, 20)
-            ..cubicTo(5, 16.5, 8.1, 14.5, 12, 14.5)
-            ..cubicTo(15.9, 14.5, 19, 16.5, 19, 20),
+            ..moveTo(5, 20.5)
+            ..lineTo(5, 18.5)
+            ..arcToPoint(
+              const Offset(9, 14.5),
+              radius: const Radius.circular(4),
+            )
+            ..lineTo(15, 14.5)
+            ..arcToPoint(
+              const Offset(19, 18.5),
+              radius: const Radius.circular(4),
+            )
+            ..lineTo(19, 20.5),
           stroke,
         );
 
       case TvChapIcons.userFilled:
-        canvas.drawCircle(const Offset(12, 8), 4, fill);
+        canvas.drawCircle(const Offset(12, 7.5), 4, fill);
         canvas.drawPath(
           Path()
-            ..moveTo(5, 20)
-            ..cubicTo(5, 16.2, 8.1, 14.2, 12, 14.2)
-            ..cubicTo(15.9, 14.2, 19, 16.2, 19, 20)
+            ..moveTo(4.5, 20.5)
+            ..lineTo(4.5, 18.5)
+            ..arcToPoint(
+              const Offset(8.5, 14.5),
+              radius: const Radius.circular(4),
+            )
+            ..lineTo(15.5, 14.5)
+            ..arcToPoint(
+              const Offset(19.5, 18.5),
+              radius: const Radius.circular(4),
+            )
+            ..lineTo(19.5, 20.5)
             ..close(),
           fill,
         );
+
+      case TvChapIcons.userX:
+        canvas.drawCircle(const Offset(9, 8), 3.8, stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 20)
+            ..cubicTo(3, 16.6, 5.7, 14.6, 9, 14.6)
+            ..cubicTo(11.3, 14.6, 13.4, 15.6, 14.4, 17.4),
+          stroke,
+        );
+        canvas.drawLine(const Offset(16.5, 9.5), const Offset(21, 14), stroke);
+        canvas.drawLine(const Offset(21, 9.5), const Offset(16.5, 14), stroke);
 
       case TvChapIcons.lock:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(4, 11, 16, 10),
-            const Radius.circular(13),
+            const Radius.circular(2.5),
           ),
           stroke,
         );
@@ -232,7 +280,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(8, 7.5)
             ..arcToPoint(
               const Offset(16, 7.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(4),
             )
             ..lineTo(16, 11),
           stroke,
@@ -242,7 +290,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(4, 11, 13, 9),
-            const Radius.circular(13),
+            const Radius.circular(2),
           ),
           stroke,
         );
@@ -252,7 +300,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(7.5, 7.5)
             ..arcToPoint(
               const Offset(13.5, 7.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(3),
             )
             ..lineTo(13.5, 11),
           stroke,
@@ -270,7 +318,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(3, 5, 18, 14),
-            const Radius.circular(13),
+            const Radius.circular(2.5),
           ),
           stroke,
         );
@@ -289,34 +337,34 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(21, 19.2)
             ..arcToPoint(
               const Offset(19, 21),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..cubicTo(10.5, 20.5, 3.5, 13.5, 3, 5)
             ..arcToPoint(
               const Offset(4.8, 3),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(7.5, 3)
             ..arcToPoint(
               const Offset(9.4, 4.7),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(10.1, 7.5)
             ..arcToPoint(
               const Offset(9.5, 9.6),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(8.1, 11)
             ..cubicTo(9.4, 13.3, 10.7, 14.6, 13, 15.9)
             ..lineTo(14.4, 14.5)
             ..arcToPoint(
               const Offset(16.5, 13.9),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(19.3, 14.6)
             ..arcToPoint(
               const Offset(21, 16.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             ),
           stroke,
         );
@@ -357,12 +405,12 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(5, 21)
             ..arcToPoint(
               const Offset(3, 19),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(3, 5)
             ..arcToPoint(
               const Offset(5, 3),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(9, 3),
           stroke,
@@ -385,12 +433,12 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(21, 19.5)
             ..arcToPoint(
               const Offset(19, 21),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(1.8),
             )
             ..lineTo(5, 21)
             ..arcToPoint(
               const Offset(3, 19.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(1.8),
             )
             ..close(),
           stroke,
@@ -413,7 +461,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(21, 19.5)
             ..arcToPoint(
               const Offset(19, 21),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(14.5, 21)
             ..lineTo(14.5, 14)
@@ -422,7 +470,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(5, 21)
             ..arcToPoint(
               const Offset(3, 19.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..close(),
           fill,
@@ -436,7 +484,7 @@ class _TvChapIconPainter extends CustomPainter {
           Rect.fromLTWH(13.5, 13.5, 7, 7),
         ]) {
           canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(13)),
+            RRect.fromRectAndRadius(rect, const Radius.circular(1.8)),
             stroke,
           );
         }
@@ -449,7 +497,7 @@ class _TvChapIconPainter extends CustomPainter {
           Rect.fromLTWH(13.5, 13.5, 7, 7),
         ]) {
           canvas.drawRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(13)),
+            RRect.fromRectAndRadius(rect, const Radius.circular(2)),
             fill,
           );
         }
@@ -461,25 +509,39 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawPath(_heartPath(), fill);
 
       case TvChapIcons.history:
-        canvas.drawArc(
-          Rect.fromCircle(center: const Offset(12, 12), radius: 8.5),
-          0.4,
-          4.9,
-          false,
+        canvas.drawPath(
+          Path()
+            ..moveTo(3, 12)
+            ..arcToPoint(
+              const Offset(12, 3),
+              radius: const Radius.circular(9),
+            )
+            ..arcToPoint(
+              const Offset(21, 12),
+              radius: const Radius.circular(9),
+            )
+            ..arcToPoint(
+              const Offset(12, 21),
+              radius: const Radius.circular(9),
+            )
+            ..arcToPoint(
+              const Offset(5.6, 18.4),
+              radius: const Radius.circular(9),
+            ),
           stroke,
         );
         canvas.drawPath(
           Path()
-            ..moveTo(3.5, 5.5)
-            ..lineTo(3.5, 10.2)
-            ..lineTo(8.2, 10.2),
+            ..moveTo(3, 6.5)
+            ..lineTo(3, 12)
+            ..lineTo(8.5, 12),
           stroke,
         );
         canvas.drawPath(
           Path()
             ..moveTo(12, 7.5)
             ..lineTo(12, 12.2)
-            ..lineTo(15.3, 13.8),
+            ..lineTo(15.5, 14),
           stroke,
         );
 
@@ -494,24 +556,21 @@ class _TvChapIconPainter extends CustomPainter {
       case TvChapIcons.bell:
         canvas.drawPath(
           Path()
-            ..moveTo(6.2, 10)
+            ..moveTo(6, 9)
             ..arcToPoint(
-              const Offset(17.8, 10),
-              radius: const Radius.circular(13),
+              const Offset(18, 9),
+              radius: const Radius.circular(6),
             )
-            ..cubicTo(17.8, 14.2, 19.6, 16, 20.2, 17)
-            ..lineTo(3.8, 17)
-            ..cubicTo(4.4, 16, 6.2, 14.2, 6.2, 10),
+            ..cubicTo(18, 14.5, 20.5, 16.5, 21, 17.2)
+            ..lineTo(3, 17.2)
+            ..cubicTo(3.5, 16.5, 6, 14.5, 6, 9)
+            ..close(),
           stroke,
         );
         canvas.drawPath(
           Path()
-            ..moveTo(10, 19.8)
-            ..arcToPoint(
-              const Offset(14, 19.8),
-              radius: const Radius.circular(13),
-              clockwise: false,
-            ),
+            ..moveTo(10.2, 20.4)
+            ..cubicTo(11.1, 21.7, 12.9, 21.7, 13.8, 20.4),
           stroke,
         );
 
@@ -544,7 +603,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(8.5, 16.2)
             ..arcToPoint(
               const Offset(15.5, 16.2),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(5),
             ),
           stroke,
         );
@@ -553,7 +612,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(5.2, 12.6)
             ..arcToPoint(
               const Offset(10, 10.2),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(9.5),
             ),
           stroke,
         );
@@ -562,7 +621,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(14.8, 10.5)
             ..arcToPoint(
               const Offset(18.8, 12.6),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(9.5),
             ),
           stroke,
         );
@@ -573,7 +632,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(2.5, 4.5, 19, 13),
-            const Radius.circular(13),
+            const Radius.circular(2.2),
           ),
           stroke,
         );
@@ -584,7 +643,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(2.5, 6.5, 19, 13.5),
-            const Radius.circular(13),
+            const Radius.circular(2.2),
           ),
           stroke,
         );
@@ -612,7 +671,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(16.3, 11)
             ..arcToPoint(
               const Offset(7.7, 11),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(4.5),
             )
             ..close(),
           stroke,
@@ -623,7 +682,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(4.5, 6)
             ..arcToPoint(
               const Offset(4.5, 10.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2.2),
               clockwise: false,
             )
             ..lineTo(7.3, 10.5),
@@ -635,7 +694,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(19.5, 6)
             ..arcToPoint(
               const Offset(19.5, 10.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2.2),
             )
             ..lineTo(16.7, 10.5),
           stroke,
@@ -647,7 +706,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(3, 4, 18, 16),
-            const Radius.circular(13),
+            const Radius.circular(2.2),
           ),
           stroke,
         );
@@ -675,7 +734,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(4, 4, 16, 16),
-            const Radius.circular(13),
+            const Radius.circular(2.2),
           ),
           stroke,
         );
@@ -690,12 +749,12 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(9, 5.5)
             ..arcToPoint(
               const Offset(12, 8.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(3),
             )
             ..lineTo(12, 19.5)
             ..arcToPoint(
               const Offset(9, 17),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2.5),
               clockwise: false,
             )
             ..lineTo(2.5, 17)
@@ -708,13 +767,13 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(15, 5.5)
             ..arcToPoint(
               const Offset(12, 8.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(3),
               clockwise: false,
             )
             ..lineTo(12, 19.5)
             ..arcToPoint(
               const Offset(15, 17),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2.5),
             )
             ..lineTo(21.5, 17)
             ..close(),
@@ -801,7 +860,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(4.5, 8.5)
             ..arcToPoint(
               const Offset(10.5, 8.5),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(3),
               clockwise: false,
             )
             ..lineTo(10.5, 3),
@@ -888,14 +947,14 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(6, 5, 4, 14),
-            const Radius.circular(13),
+            const Radius.circular(1.2),
           ),
           fill,
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(14, 5, 4, 14),
-            const Radius.circular(13),
+            const Radius.circular(1.2),
           ),
           fill,
         );
@@ -917,7 +976,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(15.2, 8.8)
             ..arcToPoint(
               const Offset(15.2, 15.2),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(4.5),
             ),
           stroke,
         );
@@ -926,7 +985,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(18.2, 6.2)
             ..arcToPoint(
               const Offset(18.2, 17.8),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(8.2),
             ),
           stroke,
         );
@@ -953,17 +1012,17 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(3, 6.2)
             ..arcToPoint(
               const Offset(5, 4.2),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(19, 4.2)
             ..arcToPoint(
               const Offset(21, 6.2),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(21, 17.8)
             ..arcToPoint(
               const Offset(19, 19.8),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(2),
             )
             ..lineTo(14.5, 19.8),
           stroke,
@@ -973,7 +1032,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(3, 16)
             ..arcToPoint(
               const Offset(7, 20),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(4),
             ),
           stroke,
         );
@@ -982,7 +1041,7 @@ class _TvChapIconPainter extends CustomPainter {
             ..moveTo(3, 12.2)
             ..arcToPoint(
               const Offset(10.8, 20),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(7.8),
             ),
           stroke,
         );
@@ -1078,7 +1137,7 @@ class _TvChapIconPainter extends CustomPainter {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             const Rect.fromLTWH(2.5, 5.5, 19, 13),
-            const Radius.circular(13),
+            const Radius.circular(2.5),
           ),
           stroke,
         );
@@ -1094,12 +1153,133 @@ class _TvChapIconPainter extends CustomPainter {
             ..lineTo(15.2, 15)
             ..arcToPoint(
               const Offset(15.2, 9),
-              radius: const Radius.circular(13),
+              radius: const Radius.circular(3),
               clockwise: false,
             )
             ..close(),
           stroke,
         );
+
+      case TvChapIcons.crown:
+        canvas.drawPath(
+          Path()
+            ..moveTo(3.5, 17.5)
+            ..lineTo(2.5, 7)
+            ..lineTo(8, 11)
+            ..lineTo(12, 5)
+            ..lineTo(16, 11)
+            ..lineTo(21.5, 7)
+            ..lineTo(20.5, 17.5)
+            ..close(),
+          stroke,
+        );
+        canvas.drawLine(const Offset(4.5, 20.5), const Offset(19.5, 20.5), stroke);
+
+      case TvChapIcons.creditCard:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(2.5, 5, 19, 14),
+            const Radius.circular(2.2),
+          ),
+          stroke,
+        );
+        canvas.drawLine(const Offset(2.5, 10), const Offset(21.5, 10), stroke);
+        canvas.drawLine(const Offset(6, 15), const Offset(10, 15), stroke);
+
+      case TvChapIcons.wallet:
+        canvas.drawPath(
+          Path()
+            ..moveTo(19, 7)
+            ..lineTo(19, 5)
+            ..arcToPoint(
+              const Offset(17, 3),
+              radius: const Radius.circular(2),
+              clockwise: false,
+            )
+            ..lineTo(5, 3)
+            ..arcToPoint(
+              const Offset(3, 5),
+              radius: const Radius.circular(2),
+              clockwise: false,
+            )
+            ..lineTo(3, 19)
+            ..arcToPoint(
+              const Offset(5, 21),
+              radius: const Radius.circular(2),
+              clockwise: false,
+            )
+            ..lineTo(19, 21)
+            ..arcToPoint(
+              const Offset(21, 19),
+              radius: const Radius.circular(2),
+              clockwise: false,
+            )
+            ..lineTo(21, 9)
+            ..arcToPoint(
+              const Offset(19, 7),
+              radius: const Radius.circular(2),
+              clockwise: false,
+            )
+            ..lineTo(5, 7),
+          stroke,
+        );
+        canvas.drawCircle(const Offset(17, 14), 1.3, fill);
+
+      case TvChapIcons.calendar:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(3, 4.5, 18, 16.5),
+            const Radius.circular(2.2),
+          ),
+          stroke,
+        );
+        canvas.drawLine(const Offset(8, 2.5), const Offset(8, 6.5), stroke);
+        canvas.drawLine(const Offset(16, 2.5), const Offset(16, 6.5), stroke);
+        canvas.drawLine(const Offset(3, 9.5), const Offset(21, 9.5), stroke);
+
+      case TvChapIcons.barChart:
+        canvas.drawLine(const Offset(6, 20), const Offset(6, 14), stroke);
+        canvas.drawLine(const Offset(12, 20), const Offset(12, 6), stroke);
+        canvas.drawLine(const Offset(18, 20), const Offset(18, 10), stroke);
+
+      case TvChapIcons.smartphone:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(6, 2.5, 12, 19),
+            const Radius.circular(2.2),
+          ),
+          stroke,
+        );
+        canvas.drawCircle(const Offset(12, 18), 0.9, fill);
+
+      case TvChapIcons.cloudOff:
+        canvas.drawPath(
+          Path()
+            ..moveTo(20, 16.5)
+            ..arcToPoint(
+              const Offset(17.5, 10),
+              radius: const Radius.circular(4),
+              clockwise: false,
+            )
+            ..arcToPoint(
+              const Offset(10, 6.2),
+              radius: const Radius.circular(5.5),
+              clockwise: false,
+            ),
+          stroke,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(5.8, 10.8)
+            ..arcToPoint(
+              const Offset(7, 19),
+              radius: const Radius.circular(4.2),
+              clockwise: false,
+            )
+            ..lineTo(17, 19),
+          stroke,
+        );
+        canvas.drawLine(const Offset(3, 3), const Offset(21, 21), stroke);
 
       case TvChapIcons.radioOff:
         canvas.drawCircle(const Offset(12, 12), 8.5, stroke);
@@ -1116,17 +1296,14 @@ class _TvChapIconPainter extends CustomPainter {
   }
 
   Path _heartPath() => Path()
-    ..moveTo(12, 20.3)
-    ..cubicTo(12, 20.3, 3.5, 14.8, 3.5, 9.1)
-    ..arcToPoint(
-      const Offset(12, 7.1),
-      radius: const Radius.circular(13),
-    )
-    ..arcToPoint(
-      const Offset(20.5, 9.1),
-      radius: const Radius.circular(13),
-    )
-    ..cubicTo(20.5, 14.8, 12, 20.3, 12, 20.3)
+    ..moveTo(19, 14)
+    ..cubicTo(20.49, 12.54, 22, 10.79, 22, 8.5)
+    ..cubicTo(22, 5.42, 19.58, 3, 16.5, 3)
+    ..cubicTo(14.74, 3, 13.5, 3.5, 12, 5)
+    ..cubicTo(10.5, 3.5, 9.26, 3, 7.5, 3)
+    ..cubicTo(4.42, 3, 2, 5.42, 2, 8.5)
+    ..cubicTo(2, 10.8, 3.5, 12.55, 5, 14)
+    ..lineTo(12, 21)
     ..close();
 
   @override

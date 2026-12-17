@@ -42,6 +42,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   List<Category> _categories = const [];
   List<Channel> _channels = const [];
   List<Channel> _freeChannels = const [];
+  List<Program> _programs = const [];
   final Set<String> _favoriteChannelIds = <String>{};
   String? _countryCode;
   String? _categorySlug;
@@ -106,12 +107,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
         countryCode: selectedCountry,
         freeOnly: true,
       );
+      final programs = await _repository.getPrograms(countryCode: selectedCountry);
       if (!mounted || requestNumber != _requestNumber) return;
       setState(() {
         _countries = countries;
         _categories = categories;
         _channels = channels;
         _freeChannels = freeChannels;
+        _programs = programs;
         _countryCode = selectedCountry;
         if (!_categories.any((category) => category.slug == _categorySlug)) {
           _categorySlug = null;
@@ -255,7 +258,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     for (final channel in _freeChannels) {
       // Use the three banner slots of each free channel. Empty image slots
       // are skipped so they never become blank carousel pages.
-      final slideCountBeforeChannel = slides.length;
       final bannerCount = channel.bannerUrls.length < 3
           ? channel.bannerUrls.length
           : 3;
@@ -271,17 +273,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
           logoUrl: null,
           bannerDescription: rawDescription.isEmpty ? null : rawDescription,
         ));
-      }
-      if (slides.length == slideCountBeforeChannel) {
-        final logoUrl = channel.logoUrl?.trim();
-        if (logoUrl != null && logoUrl.isNotEmpty) {
-          slides.add((
-            channel: channel,
-            bannerUrl: null,
-            logoUrl: logoUrl,
-            bannerDescription: null,
-          ));
-        }
       }
     }
     return slides;
@@ -395,12 +386,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: Row(
           children: [
             _bottomItem(0, 'Accueil', TvChapIcons.home, TvChapIcons.homeFilled),
-            _bottomItem(
-              1,
-              'Catégories',
-              TvChapIcons.grid,
-              TvChapIcons.gridFilled,
-            ),
             _bottomItem(
               2,
               'Favoris',
@@ -516,12 +501,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   else
                     _freeChannelRail(freeChannels),
                   const SizedBox(height: 22),
-                  _sectionTitle(
-                    'Catégories',
-                    onSeeAll: () => setState(() => _selectedTab = 1),
-                  ),
+                  _sectionTitle('Les programmes'),
                   const SizedBox(height: 10),
-                  _categoryRail(),
+                  _programRail(_programs),
                   const SizedBox(height: 22),
                   _sectionTitle(
                     'Chaînes populaires',
@@ -619,20 +601,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
               controller: _searchController,
               focusNode: _searchFocusNode,
               autofocus: false,
+              textAlignVertical: TextAlignVertical.center,
               onChanged: (value) => setState(() => _search = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Rechercher une émission, une vidéo…',
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 11),
-                  child: TvChapIcon(
-                    TvChapIcons.search,
-                    color: _muted,
-                    size: 20,
+                prefixIcon: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: TvChapIcon(
+                      TvChapIcons.search,
+                      color: _muted,
+                      size: 19,
+                    ),
                   ),
                 ),
                 prefixIconConstraints: const BoxConstraints(
-                  minWidth: 43,
+                  minWidth: 44,
                   minHeight: 44,
                 ),
                 suffixIcon: Padding(
@@ -713,20 +699,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
               controller: _countrySearchController,
               focusNode: _countrySearchFocusNode,
               autofocus: false,
+              textAlignVertical: TextAlignVertical.center,
               onChanged: (value) => setState(() => _countrySearch = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Rechercher un pays…',
-                prefixIcon: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 11),
-                  child: TvChapIcon(
-                    TvChapIcons.globe,
-                    color: _muted,
-                    size: 20,
+                prefixIcon: const SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: TvChapIcon(
+                      TvChapIcons.globe,
+                      color: _muted,
+                      size: 19,
+                    ),
                   ),
                 ),
                 prefixIconConstraints: const BoxConstraints(
-                  minWidth: 43,
+                  minWidth: 44,
                   minHeight: 44,
                 ),
                 suffixIcon: Padding(
@@ -809,8 +799,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               ),
                             ),
                             if (selected)
-                              const Icon(
-                                Icons.check,
+                              const TvChapIcon(
+                                TvChapIcons.check,
                                 color: _blue,
                                 size: 18,
                               ),
@@ -969,63 +959,150 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       );
 
-  Widget _categoryRail() {
-    final categories = _countryCategories;
-    if (categories.isEmpty) {
+  Widget _programRail(List<Program> programs) {
+    if (programs.isEmpty) {
       return _emptyInline(
-        'Les catégories apparaîtront avec le catalogue du pays sélectionné.',
+        'Les programmes de ${_selectedCountry?.name ?? 'ce pays'} apparaîtront ici.',
       );
     }
     return SizedBox(
-      height: 108,
+      height: 204,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final category = categories[index];
-          return InkWell(
-            onTap: () => _openChannels(category: category.slug),
-            borderRadius: BorderRadius.circular(13),
-            child: Container(
-              width: 98,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: _line),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+        itemCount: programs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 11),
+        itemBuilder: (context, index) => _programCard(programs[index]),
+      ),
+    );
+  }
+
+  Widget _programCard(Program program) {
+    final linkedChannel = _firstOrNull(
+      _channels.where((channel) => channel.id == program.channelId),
+    );
+    final logoUrl = program.channelLogoUrl?.trim() ?? '';
+    return InkWell(
+      onTap: linkedChannel == null ? null : () => _showChannelDetails(linkedChannel),
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        width: 232,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: _line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 132,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEEF3FF),
-                      shape: BoxShape.circle,
+                  Image.network(
+                    _api.resolveMediaUrl(program.presentationImageUrl),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: const Color(0xFFE8EDF6),
+                      alignment: Alignment.center,
+                      child: const TvChapIcon(
+                        TvChapIcons.liveTv,
+                        color: _blue,
+                        size: 34,
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    child: _categoryIcon(category, size: 32),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    category.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _navy,
-                      fontSize: 11,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
+                  Positioned(
+                    left: 12,
+                    bottom: 7,
+                    child: Transform.rotate(
+                      angle: -.12,
+                      child: Container(
+                        width: 55,
+                        height: 43,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x440C1B37),
+                              blurRadius: 8,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: logoUrl.isEmpty
+                            ? Text(
+                                program.channelName,
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              )
+                            : Image.network(
+                                _api.resolveMediaUrl(logoUrl),
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => Text(
+                                  program.channelName,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _navy,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      program.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Expanded(
+                      child: Text(
+                        program.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _muted,
+                          fontSize: 9,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

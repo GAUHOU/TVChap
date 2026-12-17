@@ -4,11 +4,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.session import get_session
-from app.models import Category, Channel, Country
+from app.models import Category, Channel, Country, Program
 from app.models.catalog import channel_categories
-from app.schemas.catalog import CategoryRead, ChannelRead, CountryRead
+from app.schemas.catalog import CategoryRead, ChannelRead, CountryRead, ProgramRead
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
+
+
+@router.get("/programs", response_model=list[ProgramRead], summary="Liste les programmes actifs")
+async def list_programs(
+    country: str | None = Query(default=None, min_length=2, max_length=2, description="Code pays ISO 3166-1 alpha-2"),
+    session: AsyncSession = Depends(get_session),
+) -> list[Program]:
+    statement = (
+        select(Program)
+        .join(Program.channel)
+        .join(Channel.country)
+        .options(selectinload(Program.channel))
+        .where(Program.is_active.is_(True), Channel.is_active.is_(True), Country.is_active.is_(True))
+    )
+    if country:
+        statement = statement.where(Country.code == country.upper())
+    result = await session.scalars(statement.order_by(Program.title))
+    return list(result.all())
 
 
 @router.get("/countries", response_model=list[CountryRead], summary="Liste les pays actifs")

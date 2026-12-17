@@ -1090,10 +1090,10 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.workspace_premium_rounded,
+            const TvChapIcon(
+              TvChapIcons.crown,
               color: Color(0xFFFFC247),
-              size: 42,
+              size: 40,
             ),
             const SizedBox(height: 10),
             const Text(

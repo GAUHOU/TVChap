@@ -122,9 +122,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
         inputDecoration: InputDecoration(
           hintText: 'Rechercher un pays',
-          prefixIcon: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: TvChapIcon(TvChapIcons.search, color: authNavy, size: 20),
+          prefixIcon: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: TvChapIcon(TvChapIcons.search, color: authNavy, size: 19),
+            ),
           ),
           prefixIconConstraints: const BoxConstraints(
             minWidth: 44,

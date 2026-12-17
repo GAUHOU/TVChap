@@ -127,11 +127,14 @@ class _HeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 40,
+    height: 40,
     child: IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       padding: EdgeInsets.zero,
-      icon: TvChapIcon(icon, color: _headerNavy, size: 21),
+      alignment: Alignment.center,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      icon: TvChapIcon(icon, color: _headerNavy, size: 22),
     ),
   );
 }

@@ -71,3 +71,23 @@ class Channel(Base):
 
     country: Mapped[Country] = relationship(back_populates="channels")
     categories: Mapped[list[Category]] = relationship(secondary=channel_categories, back_populates="channels")
+    programs: Mapped[list["Program"]] = relationship(back_populates="channel", cascade="all, delete-orphan")
+
+
+class Program(Base):
+    __tablename__ = "programs"
+
+    id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
+    channel_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), ForeignKey("channels.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    presentation_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    banner_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    schedules: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    channel: Mapped[Channel] = relationship(back_populates="programs")

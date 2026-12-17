@@ -85,3 +85,44 @@ class Channel {
     description: json['description'] as String?,
   );
 }
+
+class Program {
+  const Program({
+    required this.id,
+    required this.channelId,
+    required this.title,
+    required this.description,
+    required this.presentationImageUrl,
+    required this.bannerImageUrl,
+    required this.schedules,
+    required this.channelName,
+    this.channelLogoUrl,
+  });
+
+  final String id;
+  final String channelId;
+  final String title;
+  final String description;
+  final String presentationImageUrl;
+  final String bannerImageUrl;
+  final List<String> schedules;
+  final String channelName;
+  final String? channelLogoUrl;
+
+  factory Program.fromJson(Map<String, dynamic> json) {
+    final channel = json['channel'] as Map<String, dynamic>;
+    return Program(
+      id: json['id'] as String,
+      channelId: json['channel_id'] as String,
+      title: json['title'] as String,
+      description: json['description'] as String? ?? '',
+      presentationImageUrl: json['presentation_image_url'] as String,
+      bannerImageUrl: json['banner_image_url'] as String,
+      schedules: (json['schedules'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(growable: false),
+      channelName: channel['name'] as String? ?? '',
+      channelLogoUrl: channel['logo_url'] as String?,
+    );
+  }
+}

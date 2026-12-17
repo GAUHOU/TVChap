@@ -40,4 +40,15 @@ class CatalogRepository {
         .map((item) => Channel.fromJson(item as Map<String, dynamic>))
         .toList(growable: false);
   }
+
+  Future<List<Program>> getPrograms({String? countryCode}) async {
+    final response = await _api.get(
+          'catalog/programs',
+          query: {'country': countryCode},
+        )
+        as List<dynamic>;
+    return response
+        .map((item) => Program.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false);
+  }
 }

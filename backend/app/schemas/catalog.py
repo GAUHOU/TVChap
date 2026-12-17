@@ -26,6 +26,20 @@ class CategoryCreate(BaseModel):
     is_active: bool = True
 
 
+class CategoryPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    slug: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=120,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
+    description: str | None = None
+    icon_url: str | None = Field(default=None, max_length=500)
+    sort_order: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+
 class ChannelCreate(BaseModel):
     country_id: UUID
     name: str = Field(min_length=2, max_length=160)
@@ -77,6 +91,71 @@ class ChannelPatch(BaseModel):
         if value is not None and any(len(description) > 2000 for description in value):
             raise ValueError("La description d’une bannière ne peut pas dépasser 2 000 caractères.")
         return [description.strip() for description in value] if value is not None else None
+
+
+class ProgramCreate(BaseModel):
+    channel_id: UUID
+    title: str = Field(min_length=2, max_length=200)
+    description: str = Field(min_length=1, max_length=5000)
+    presentation_image_url: str = Field(min_length=1, max_length=500)
+    banner_image_url: str = Field(min_length=1, max_length=500)
+    schedules: list[str] = Field(min_length=1, max_length=20)
+    is_active: bool = True
+
+    @field_validator("schedules")
+    @classmethod
+    def validate_schedules(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value]
+        if any(not item for item in cleaned):
+            raise ValueError("Chaque horaire doit être renseigné.")
+        if any(len(item) > 120 for item in cleaned):
+            raise ValueError("Un horaire ne peut pas dépasser 120 caractères.")
+        return cleaned
+
+
+class ProgramPatch(BaseModel):
+    channel_id: UUID | None = None
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, min_length=1, max_length=5000)
+    presentation_image_url: str | None = Field(default=None, min_length=1, max_length=500)
+    banner_image_url: str | None = Field(default=None, min_length=1, max_length=500)
+    schedules: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    is_active: bool | None = None
+
+    @field_validator("schedules")
+    @classmethod
+    def validate_schedules(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned = [item.strip() for item in value]
+        if any(not item for item in cleaned):
+            raise ValueError("Chaque horaire doit être renseigné.")
+        if any(len(item) > 120 for item in cleaned):
+            raise ValueError("Un horaire ne peut pas dépasser 120 caractères.")
+        return cleaned
+
+
+class ProgramChannelRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    slug: str
+    logo_url: str | None
+
+
+class ProgramRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    channel_id: UUID
+    title: str
+    description: str
+    presentation_image_url: str
+    banner_image_url: str
+    schedules: list[str]
+    is_active: bool
+    channel: ProgramChannelRead
 
 
 class CountryRead(BaseModel):

@@ -11,6 +11,17 @@ export type Channel = {
   is_free: boolean; is_active: boolean; stream_url?: string | null; stream_protocol?: "hls" | "dash" | null;
   country: { id: string; name: string; code: string }; categories: { id: string; name: string }[];
 };
+export type Program = {
+  id: string;
+  channel_id: string;
+  channel: { id: string; name: string; slug: string };
+  title: string;
+  description: string;
+  presentation_image_url: string;
+  banner_image_url: string;
+  schedules: string[];
+  is_active: boolean;
+};
 export type Country = {
   id: string; name: string; slug: string; code: string; flag_url: string | null;
   currency: string; timezone: string; languages: string[]; sort_order: number; is_active: boolean;

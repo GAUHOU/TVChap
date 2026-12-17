@@ -19,7 +19,7 @@ import {
   VideoIcon,
 } from "./Icons";
 
-type SectionKey = "dashboard" | "channels" | "streams" | "countries" | "categories" | "subscriptions" | "transactions" | "users" | "notifications" | "roles";
+type SectionKey = "dashboard" | "channels" | "programs" | "streams" | "countries" | "categories" | "subscriptions" | "transactions" | "users" | "notifications" | "roles";
 type NavItem = { key: SectionKey; label: string; icon: ReactNode; href?: string };
 
 const navGroups: { title: string; items: NavItem[] }[] = [
@@ -28,6 +28,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { key: "dashboard", label: "Tableau de bord", icon: <DashboardIcon size={16} />, href: "/dashboard" },
       { key: "channels", label: "Chaînes TV", icon: <TvIcon size={16} />, href: "/channels" },
+      { key: "programs", label: "Les programmes", icon: <VideoIcon size={16} />, href: "/programs" },
       { key: "streams", label: "Flux vidéo", icon: <VideoIcon size={16} /> },
       { key: "countries", label: "Pays", icon: <GlobeIcon size={16} />, href: "/countries" },
       { key: "categories", label: "Catégories", icon: <LayersIcon size={16} />, href: "/categories" },

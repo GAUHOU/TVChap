@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { api, AdminNotification, AdminUser, UserAccount, getSavedUser, getTokens } from "../lib/api";
 import { showActionFeedback } from "../lib/action-feedback";
 import { AdminShell } from "../ui/AdminShell";
+import { DataTable } from "../ui/DataTable";
 import { Modal } from "../ui/Modal";
-import { PlusIcon, SearchIcon, XIcon } from "../ui/Icons";
+import { PlusIcon, XIcon } from "../ui/Icons";
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -69,8 +70,50 @@ export default function NotificationsPage() {
       </form>
       <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setCreating(false)}>Annuler</button><button form="notification-create-form" type="submit" className="primary-button" disabled={saving}>{saving ? "Envoi…" : "Créer la notification"}</button></div>
     </section></Modal>}
-    <section className="card full-table-card"><div className="list-toolbar"><div><h2>Historique des notifications</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher une notification" placeholder="Titre, contenu ou e-mail…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
-      {loading ? <div className="empty-state">Chargement des notifications…</div> : shown.length === 0 ? <div className="empty-state">{notifications.length ? "Aucune notification ne correspond à cette recherche." : "Aucune notification n’a encore été créée."}</div> : <div className="table-wrap"><table><thead><tr><th>MESSAGE</th><th>TYPE</th><th>DESTINATAIRE</th><th>DATE</th></tr></thead><tbody>{shown.map((notification) => <tr key={notification.id}><td><span className="user-cell"><strong>{notification.title}</strong><small>{notification.body}</small></span></td><td><span className="badge badge-muted">{notification.kind}</span></td><td>{notification.recipient_email}</td><td>{new Date(notification.created_at).toLocaleDateString("fr-FR")}</td></tr>)}</tbody></table></div>}
-    </section>
+    <DataTable
+      title="Historique des notifications"
+      rows={shown}
+      totalCount={notifications.length}
+      getRowId={(notification) => notification.id}
+      loading={loading}
+      loadingLabel="Chargement des notifications…"
+      emptyLabel={notifications.length ? "Aucune notification ne correspond à cette recherche." : "Aucune notification n’a encore été créée."}
+      searchQuery={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="Titre, contenu ou e-mail…"
+      searchAriaLabel="Rechercher une notification"
+      exportFilename="tvchap-notifications.csv"
+      columns={[
+        {
+          key: "message",
+          header: "MESSAGE",
+          sortValue: (n) => n.title,
+          exportValue: (n) => `${n.title} — ${n.body}`,
+          render: (notification) => (
+            <span className="user-cell"><strong>{notification.title}</strong><small>{notification.body}</small></span>
+          ),
+        },
+        {
+          key: "kind",
+          header: "TYPE",
+          sortValue: (n) => n.kind,
+          render: (notification) => <span className="badge badge-muted">{notification.kind}</span>,
+        },
+        {
+          key: "recipient",
+          header: "DESTINATAIRE",
+          sortValue: (n) => n.recipient_email,
+          render: (notification) => notification.recipient_email,
+        },
+        {
+          key: "date",
+          header: "DATE",
+          align: "right",
+          sortValue: (n) => new Date(n.created_at).getTime(),
+          exportValue: (n) => new Date(n.created_at).toLocaleDateString("fr-FR"),
+          render: (notification) => new Date(notification.created_at).toLocaleDateString("fr-FR"),
+        },
+      ]}
+    />
   </AdminShell>;
 }

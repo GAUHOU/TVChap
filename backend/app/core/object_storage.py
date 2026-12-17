@@ -93,6 +93,10 @@ def put_channel_banner(data: bytes, extension: str, content_type: str) -> str:
     return put_channel_banner_object("channel-banners", data, extension, content_type)
 
 
+def put_program_image(data: bytes, extension: str, content_type: str) -> str:
+    return put_channel_banner_object("program-images", data, extension, content_type)
+
+
 def put_channel_banner_object(folder: str, data: bytes, extension: str, content_type: str) -> str:
     client = minio_client()
     bucket = settings.minio_bucket
@@ -123,11 +127,19 @@ def delete_channel_banner(object_name: str) -> None:
     minio_client().remove_object(settings.minio_bucket, object_name)
 
 
+def delete_program_image(object_name: str) -> None:
+    minio_client().remove_object(settings.minio_bucket, object_name)
+
+
 def read_channel_logo(object_name: str) -> tuple[bytes, str]:
     return read_channel_banner_object(object_name)
 
 
 def read_channel_banner(object_name: str) -> tuple[bytes, str]:
+    return read_channel_banner_object(object_name)
+
+
+def read_program_image(object_name: str) -> tuple[bytes, str]:
     return read_channel_banner_object(object_name)
 
 

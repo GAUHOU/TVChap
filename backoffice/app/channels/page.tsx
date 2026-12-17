@@ -6,8 +6,9 @@ import { api, AdminUser, Category, Channel, Country, getSavedUser, getTokens } f
 import { showActionFeedback } from "../lib/action-feedback";
 import { countryFlag } from "../lib/country-options";
 import { AdminShell } from "../ui/AdminShell";
+import { DataTable } from "../ui/DataTable";
 import { Modal } from "../ui/Modal";
-import { EditIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from "../ui/Icons";
+import { EditIcon, PlusIcon, TrashIcon, XIcon } from "../ui/Icons";
 
 type ChannelFilter = "all" | "active" | "inactive" | "free" | "paid";
 
@@ -348,9 +349,110 @@ export default function ChannelsPage() {
       {error && <div className="notice error-notice">{error}</div>}
       <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setDeletingChannel(null)}>Annuler</button><button type="button" className="danger-button" disabled={deletingId === deletingChannel.id} onClick={() => deleteChannel(deletingChannel)}>{deletingId === deletingChannel.id ? "Suppression…" : "Supprimer définitivement"}</button></div>
     </section></Modal>}
-    <section className="card full-table-card"><div className="list-toolbar"><div><h2>Toutes les chaînes</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher une chaîne" placeholder="Rechercher…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
-      <div className="catalog-filters" role="group" aria-label="Filtrer les chaînes">{([["all", "Toutes"], ["active", "Actives"], ["inactive", "Inactives"], ["free", "Gratuites"], ["paid", "Payantes"]] as [ChannelFilter, string][]).map(([value, label]) => <button type="button" key={value} className={`filter-chip${filter === value ? " selected" : ""}`} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div>
-      {loading ? <div className="empty-state">Chargement du catalogue…</div> : shown.length === 0 ? <div className="empty-state">{channels.length ? "Aucune chaîne ne correspond à ces filtres." : "Aucune chaîne dans le catalogue pour le moment."}</div> : <div className="table-wrap"><table><thead><tr><th>CHAÎNE</th><th>PAYS</th><th>CATÉGORIES</th><th>ACCÈS</th><th>STATUT</th><th>ACTIONS</th></tr></thead><tbody>{shown.map((channel) => <tr key={channel.id}><td>{channel.logo_url ? <img className="channel-logo" src={channel.logo_url} alt="" /> : <span className="channel-avatar">{channel.name.slice(0, 1).toUpperCase()}</span>}<span className="channel-name">{channel.name}</span></td><td><span className="country-code">{channel.country.code}</span>{channel.country.name}</td><td>{channel.categories.length ? channel.categories.map((category) => category.name).join(", ") : "—"}</td><td><span className={`badge ${channel.is_free ? "badge-free" : "badge-paid"}`}>{channel.is_free ? "Gratuite" : "Payante"}</span></td><td><span className={`badge ${channel.is_active ? "badge-free" : "badge-muted"}`}>{channel.is_active ? "Active" : "Inactive"}</span></td><td><div className="channel-row-actions"><button className={`table-action ${channel.is_active ? "deactivate" : "activate"}`} type="button" disabled={updatingId === channel.id} onClick={() => setChannelActive(channel, !channel.is_active)}>{updatingId === channel.id ? "…" : channel.is_active ? "Désactiver" : "Activer"}</button><button className="table-icon-action edit" type="button" aria-label={`Modifier ${channel.name}`} title="Modifier" onClick={() => editChannel(channel)}><EditIcon size={15} /></button><button className="table-icon-action delete" type="button" aria-label={`Supprimer ${channel.name}`} title="Supprimer" disabled={deletingId === channel.id} onClick={() => setDeletingChannel(channel)}><TrashIcon size={15} /></button></div></td></tr>)}</tbody></table></div>}
-    </section>
+    <DataTable
+      title="Toutes les chaînes"
+      rows={shown}
+      totalCount={channels.length}
+      getRowId={(channel) => channel.id}
+      loading={loading}
+      loadingLabel="Chargement du catalogue…"
+      emptyLabel={channels.length ? "Aucune chaîne ne correspond à ces filtres." : "Aucune chaîne dans le catalogue pour le moment."}
+      searchQuery={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="Rechercher une chaîne, un pays…"
+      searchAriaLabel="Rechercher une chaîne"
+      exportFilename="tvchap-chaines.csv"
+      filters={
+        <div className="catalog-filters" role="group" aria-label="Filtrer les chaînes" style={{ padding: 0, border: 0, background: "transparent" }}>
+          {([["all", "Toutes"], ["active", "Actives"], ["inactive", "Inactives"], ["free", "Gratuites"], ["paid", "Payantes"]] as [ChannelFilter, string][]).map(([value, label]) => (
+            <button type="button" key={value} className={`filter-chip${filter === value ? " selected" : ""}`} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+          ))}
+        </div>
+      }
+      bulkActions={[
+        {
+          label: "Activer la sélection",
+          tone: "activate",
+          onRun: async (selected) => {
+            for (const ch of selected.filter((c) => !c.is_active)) {
+              await setChannelActive(ch, true);
+            }
+          },
+        },
+        {
+          label: "Désactiver la sélection",
+          tone: "deactivate",
+          onRun: async (selected) => {
+            for (const ch of selected.filter((c) => c.is_active)) {
+              await setChannelActive(ch, false);
+            }
+          },
+        },
+      ]}
+      columns={[
+        {
+          key: "name",
+          header: "CHAÎNE",
+          sortValue: (c) => c.name,
+          render: (channel) => (
+            <>
+              {channel.logo_url ? <img className="channel-logo" src={channel.logo_url} alt="" /> : <span className="channel-avatar">{channel.name.slice(0, 1).toUpperCase()}</span>}
+              <span className="channel-name">{channel.name}</span>
+            </>
+          ),
+        },
+        {
+          key: "country",
+          header: "PAYS",
+          sortValue: (c) => c.country.name,
+          render: (channel) => (
+            <>
+              <span className="country-code">{channel.country.code}</span>
+              {channel.country.name}
+            </>
+          ),
+        },
+        {
+          key: "categories",
+          header: "CATÉGORIES",
+          sortValue: (c) => c.categories.map((cat) => cat.name).join(", "),
+          render: (channel) => channel.categories.length ? channel.categories.map((category) => category.name).join(", ") : "—",
+        },
+        {
+          key: "access",
+          header: "ACCÈS",
+          sortValue: (c) => (c.is_free ? "Gratuite" : "Payante"),
+          render: (channel) => (
+            <span className={`badge ${channel.is_free ? "badge-free" : "badge-paid"}`}>{channel.is_free ? "Gratuite" : "Payante"}</span>
+          ),
+        },
+        {
+          key: "status",
+          header: "STATUT",
+          sortValue: (c) => (c.is_active ? "Active" : "Inactive"),
+          render: (channel) => (
+            <span className={`badge ${channel.is_active ? "badge-free" : "badge-muted"}`}>{channel.is_active ? "Active" : "Inactive"}</span>
+          ),
+        },
+        {
+          key: "actions",
+          header: "ACTIONS",
+          align: "right",
+          render: (channel) => (
+            <div className="channel-row-actions" style={{ justifyContent: "flex-end" }}>
+              <button className={`table-action ${channel.is_active ? "deactivate" : "activate"}`} type="button" disabled={updatingId === channel.id} onClick={() => setChannelActive(channel, !channel.is_active)}>
+                {updatingId === channel.id ? "…" : channel.is_active ? "Désactiver" : "Activer"}
+              </button>
+              <button className="table-icon-action edit" type="button" aria-label={`Modifier ${channel.name}`} title="Modifier" onClick={() => editChannel(channel)}>
+                <EditIcon size={15} />
+              </button>
+              <button className="table-icon-action delete" type="button" aria-label={`Supprimer ${channel.name}`} title="Supprimer" disabled={deletingId === channel.id} onClick={() => setDeletingChannel(channel)}>
+                <TrashIcon size={15} />
+              </button>
+            </div>
+          ),
+        },
+      ]}
+    />
   </AdminShell>;
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, AdminUser, UserAccount, getSavedUser, getTokens } from "../lib/api";
 import { showActionFeedback } from "../lib/action-feedback";
 import { AdminShell } from "../ui/AdminShell";
-import { SearchIcon } from "../ui/Icons";
+import { DataTable } from "../ui/DataTable";
 
 const roleLabels: Record<string, string> = { user: "Utilisateur", admin: "Administrateur", superadmin: "Super administrateur" };
 
@@ -49,8 +49,73 @@ export default function UsersPage() {
     <div className="page-heading"><div><span className="eyebrow muted">COMPTES ET ACCÈS</span><h1>Utilisateurs</h1><p>Consultez les comptes et gérez leurs droits d’accès.</p></div><div className="date-chip">{users.length} comptes chargés</div></div>
     {error && <div className="notice error-notice">{error}</div>}
     {!isSuperadmin && user && <div className="notice info-notice">Votre rôle permet la consultation. Seul un super administrateur peut modifier les rôles et l’accès aux comptes.</div>}
-    <section className="card full-table-card"><div className="list-toolbar"><div><h2>Comptes utilisateurs</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} sur ${users.length}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher un utilisateur" placeholder="Nom, e-mail ou téléphone…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
-      {loading ? <div className="empty-state">Chargement des utilisateurs…</div> : shown.length === 0 ? <div className="empty-state">{users.length ? "Aucun compte ne correspond à cette recherche." : "Aucun utilisateur enregistré."}</div> : <div className="table-wrap"><table><thead><tr><th>UTILISATEUR</th><th>TÉLÉPHONE</th><th>RÔLE</th><th>STATUT</th><th>INSCRIPTION</th></tr></thead><tbody>{shown.map((account) => <tr key={account.id}><td><span className="channel-avatar">{(account.display_name || account.email).slice(0, 1).toUpperCase()}</span><span className="user-cell"><strong>{account.display_name || "Sans nom"}</strong><small>{account.email}</small></span></td><td>{account.phone_number || "—"}</td><td>{isSuperadmin ? <select className="table-select" aria-label={`Rôle de ${account.email}`} value={account.role} disabled={savingId === account.id || account.id === user?.id} onChange={(event) => updateUser(account.id, { role: event.target.value })}><option value="user">Utilisateur</option><option value="admin">Administrateur</option><option value="superadmin">Super administrateur</option></select> : <span className="badge badge-muted">{roleLabels[account.role] ?? account.role}</span>}</td><td>{isSuperadmin ? <button type="button" className={`table-action ${account.is_active ? "deactivate" : "activate"}`} disabled={savingId === account.id || account.id === user?.id} onClick={() => updateUser(account.id, { is_active: !account.is_active })}>{savingId === account.id ? "…" : account.is_active ? "Actif · Suspendre" : "Suspendu · Réactiver"}</button> : <span className={`badge ${account.is_active ? "badge-free" : "badge-muted"}`}>{account.is_active ? "Actif" : "Suspendu"}</span>}</td><td>{new Date(account.created_at).toLocaleDateString("fr-FR")}</td></tr>)}</tbody></table></div>}
-    </section>
+    <DataTable
+      title="Comptes utilisateurs"
+      rows={shown}
+      totalCount={users.length}
+      getRowId={(account) => account.id}
+      loading={loading}
+      loadingLabel="Chargement des utilisateurs…"
+      emptyLabel={users.length ? "Aucun compte ne correspond à cette recherche." : "Aucun utilisateur enregistré."}
+      searchQuery={query}
+      onSearchChange={setQuery}
+      searchPlaceholder="Nom, e-mail ou téléphone…"
+      searchAriaLabel="Rechercher un utilisateur"
+      exportFilename="tvchap-utilisateurs.csv"
+      columns={[
+        {
+          key: "user",
+          header: "UTILISATEUR",
+          sortValue: (a) => a.display_name || a.email,
+          exportValue: (a) => `${a.display_name || "Sans nom"} (${a.email})`,
+          render: (account) => (
+            <>
+              <span className="channel-avatar">{(account.display_name || account.email).slice(0, 1).toUpperCase()}</span>
+              <span className="user-cell"><strong>{account.display_name || "Sans nom"}</strong><small>{account.email}</small></span>
+            </>
+          ),
+        },
+        {
+          key: "phone",
+          header: "TÉLÉPHONE",
+          sortValue: (a) => a.phone_number ?? "",
+          render: (account) => account.phone_number || "—",
+        },
+        {
+          key: "role",
+          header: "RÔLE",
+          sortValue: (a) => roleLabels[a.role] ?? a.role,
+          render: (account) => isSuperadmin ? (
+            <select className="table-select" aria-label={`Rôle de ${account.email}`} value={account.role} disabled={savingId === account.id || account.id === user?.id} onChange={(event) => updateUser(account.id, { role: event.target.value })}>
+              <option value="user">Utilisateur</option>
+              <option value="admin">Administrateur</option>
+              <option value="superadmin">Super administrateur</option>
+            </select>
+          ) : (
+            <span className="badge badge-muted">{roleLabels[account.role] ?? account.role}</span>
+          ),
+        },
+        {
+          key: "status",
+          header: "STATUT",
+          sortValue: (a) => (a.is_active ? "Actif" : "Suspendu"),
+          render: (account) => isSuperadmin ? (
+            <button type="button" className={`table-action ${account.is_active ? "deactivate" : "activate"}`} disabled={savingId === account.id || account.id === user?.id} onClick={() => updateUser(account.id, { is_active: !account.is_active })}>
+              {savingId === account.id ? "…" : account.is_active ? "Actif · Suspendre" : "Suspendu · Réactiver"}
+            </button>
+          ) : (
+            <span className={`badge ${account.is_active ? "badge-free" : "badge-muted"}`}>{account.is_active ? "Actif" : "Suspendu"}</span>
+          ),
+        },
+        {
+          key: "created_at",
+          header: "INSCRIPTION",
+          align: "right",
+          sortValue: (a) => new Date(a.created_at).getTime(),
+          exportValue: (a) => new Date(a.created_at).toLocaleDateString("fr-FR"),
+          render: (account) => new Date(account.created_at).toLocaleDateString("fr-FR"),
+        },
+      ]}
+    />
   </AdminShell>;
 }

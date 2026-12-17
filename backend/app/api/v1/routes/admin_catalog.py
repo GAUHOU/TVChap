@@ -12,10 +12,11 @@ from sqlalchemy.orm import selectinload
 from app.api.dependencies import require_admin
 from app.core.security import decrypt_stream_url, encrypt_stream_url
 from app.db.session import get_session
-from app.models import Category, Channel, Country, VideoSource
+from app.models import Category, Channel, Country, Program, VideoSource
 from app.models.identity import User
 from app.schemas.catalog import (
     CategoryCreate,
+    CategoryPatch,
     CategoryRead,
     AdminCountryRead,
     AdminChannelRead,
@@ -24,6 +25,9 @@ from app.schemas.catalog import (
     ChannelRead,
     CountryCreate,
     CountryRead,
+    ProgramCreate,
+    ProgramPatch,
+    ProgramRead,
 )
 
 router = APIRouter(prefix="/admin/catalog", tags=["catalog administration"])
@@ -88,6 +92,60 @@ async def admin_list_categories(_: AdminDep, session: SessionDep) -> list[Catego
     return list(result.all())
 
 
+@router.get("/programs", response_model=list[ProgramRead])
+async def admin_list_programs(_: AdminDep, session: SessionDep) -> list[Program]:
+    result = await session.scalars(
+        select(Program)
+        .options(selectinload(Program.channel))
+        .order_by(Program.title)
+    )
+    return list(result.all())
+
+
+@router.post("/programs", response_model=ProgramRead, status_code=status.HTTP_201_CREATED)
+async def create_program(payload: ProgramCreate, _: AdminDep, session: SessionDep) -> Program:
+    channel = await session.get(Channel, payload.channel_id)
+    if channel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
+    program = Program(**payload.model_dump())
+    session.add(program)
+    await session.commit()
+    return await session.scalar(
+        select(Program).options(selectinload(Program.channel)).where(Program.id == program.id)
+    )
+
+
+@router.patch("/programs/{program_id}", response_model=ProgramRead)
+async def patch_program(
+    program_id: UUID,
+    payload: ProgramPatch,
+    _: AdminDep,
+    session: SessionDep,
+) -> Program:
+    program = await session.get(Program, program_id)
+    if program is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Program not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "channel_id" in changes and await session.get(Channel, changes["channel_id"]) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
+    for field, value in changes.items():
+        setattr(program, field, value)
+    await session.commit()
+    return await session.scalar(
+        select(Program).options(selectinload(Program.channel)).where(Program.id == program.id)
+    )
+
+
+@router.delete("/programs/{program_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_program(program_id: UUID, _: AdminDep, session: SessionDep) -> Response:
+    program = await session.get(Program, program_id)
+    if program is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Program not found")
+    await session.delete(program)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 async def active_free_channel_count(session: AsyncSession, country_id: UUID) -> int:
     count = await session.scalar(
         select(func.count(Channel.id)).where(
@@ -128,6 +186,37 @@ async def create_category(payload: CategoryCreate, _: AdminDep, session: Session
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Category slug already exists") from None
     await session.refresh(category)
     return category
+
+
+@router.patch("/categories/{category_id}", response_model=CategoryRead)
+async def patch_category(
+    category_id: UUID,
+    payload: CategoryPatch,
+    _: AdminDep,
+    session: SessionDep,
+) -> Category:
+    category = await session.get(Category, category_id)
+    if category is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(category, field, value)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Category slug already exists") from None
+    await session.refresh(category)
+    return category
+
+
+@router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_category(category_id: UUID, _: AdminDep, session: SessionDep) -> Response:
+    category = await session.get(Category, category_id)
+    if category is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+    await session.delete(category)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/channels", response_model=AdminChannelRead, status_code=status.HTTP_201_CREATED)
