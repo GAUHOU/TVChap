@@ -1,0 +1,76 @@
+class Country {
+  const Country({
+    required this.id,
+    required this.name,
+    required this.code,
+    this.flagUrl,
+  });
+
+  final String id;
+  final String name;
+  final String code;
+  final String? flagUrl;
+
+  factory Country.fromJson(Map<String, dynamic> json) => Country(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    code: json['code'] as String,
+    flagUrl: json['flag_url'] as String?,
+  );
+}
+
+class Category {
+  const Category({
+    required this.id,
+    required this.name,
+    required this.slug,
+    this.iconUrl,
+  });
+
+  final String id;
+  final String name;
+  final String slug;
+  final String? iconUrl;
+
+  factory Category.fromJson(Map<String, dynamic> json) => Category(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    slug: json['slug'] as String,
+    iconUrl: json['icon_url'] as String?,
+  );
+}
+
+class Channel {
+  const Channel({
+    required this.id,
+    required this.name,
+    required this.slug,
+    required this.country,
+    required this.categories,
+    required this.isFree,
+    this.logoUrl,
+    this.description,
+  });
+
+  final String id;
+  final String name;
+  final String slug;
+  final Country country;
+  final List<Category> categories;
+  final bool isFree;
+  final String? logoUrl;
+  final String? description;
+
+  factory Channel.fromJson(Map<String, dynamic> json) => Channel(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    slug: json['slug'] as String,
+    country: Country.fromJson(json['country'] as Map<String, dynamic>),
+    categories: (json['categories'] as List<dynamic>? ?? const [])
+        .map((item) => Category.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false),
+    isFree: json['is_free'] as bool? ?? false,
+    logoUrl: json['logo_url'] as String?,
+    description: json['description'] as String?,
+  );
+}

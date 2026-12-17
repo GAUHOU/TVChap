@@ -1,0 +1,1718 @@
+import 'package:flutter/material.dart';
+
+import '../../core/api/api_client.dart';
+import '../../core/ui/tvchap_header.dart';
+import '../../core/ui/tvchap_icons.dart';
+import '../auth/auth_widgets.dart';
+import '../auth/auth_state.dart';
+import '../auth/login_screen.dart';
+import '../catalog/catalog_models.dart';
+
+const _profileNavy = Color(0xFF102A55);
+const _profileBlue = Color(0xFF183D77);
+const _profilePale = Color(0xFFF0F3FA);
+const _profileLine = Color(0xFFE3E8F2);
+const _profileMuted = Color(0xFF63728E);
+
+enum _ProfilePage {
+  home,
+  edit,
+  subscriptions,
+  payments,
+  usage,
+  notifications,
+  devices,
+  settings,
+}
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.api, required this.onOpenTab});
+
+  final ApiClient api;
+  final ValueChanged<int> onOpenTab;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  _ProfilePage _page = _ProfilePage.home;
+  Map<String, dynamic>? _user;
+  List<Country> _countries = const [];
+  List<Map<String, dynamic>> _subscriptions = const [];
+  List<Map<String, dynamic>> _plans = const [];
+  List<Map<String, dynamic>> _payments = const [];
+  List<Map<String, dynamic>> _history = const [];
+  List<Map<String, dynamic>> _notifications = const [];
+  List<Map<String, dynamic>> _devices = const [];
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  String? _countryId;
+  String _language = 'fr';
+  String? _editingProfileField;
+  String? _error;
+  bool _loading = true;
+  bool _saving = false;
+
+  String? get _token => AuthState.instance.accessToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<dynamic> _tryGet(
+    String path, {
+    bool authenticated = true,
+    Map<String, String?> query = const {},
+  }) async {
+    try {
+      return await widget.api.get(
+        path,
+        query: query,
+        bearerToken: authenticated ? _token : null,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  List<Map<String, dynamic>> _maps(dynamic value) => value is List
+      ? value
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList()
+      : const [];
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final values = await Future.wait([
+      _tryGet('auth/me'),
+      _tryGet('catalog/countries', authenticated: false),
+      _tryGet('subscriptions/me'),
+      _tryGet('subscriptions/plans', authenticated: false),
+      _tryGet('users/me/payments'),
+      _tryGet('users/me/history', query: const {'limit': '100'}),
+      _tryGet('users/me/notifications'),
+      _tryGet('users/me/devices'),
+    ]);
+    if (!mounted) return;
+    final user = values[0] is Map
+        ? Map<String, dynamic>.from(values[0] as Map)
+        : null;
+    final countryList = values[1] is List
+        ? (values[1] as List)
+              .whereType<Map>()
+              .map((item) => Country.fromJson(Map<String, dynamic>.from(item)))
+              .toList()
+        : <Country>[];
+    setState(() {
+      _user = user;
+      _countries = countryList;
+      _subscriptions = _maps(values[2]);
+      _plans = _maps(values[3]);
+      _payments = _maps(values[4]);
+      _history = _maps(values[5]);
+      _notifications = _maps(values[6]);
+      _devices = _maps(values[7]);
+      _loading = false;
+      _error = user == null ? 'Votre profil n’a pas pu être chargé.' : null;
+      _nameController.text = user?['display_name'] as String? ?? '';
+      _emailController.text = user?['email'] as String? ?? '';
+      _phoneController.text = user?['phone_number'] as String? ?? '';
+      _countryId = user?['preferred_country_id'] as String?;
+      _language = user?['preferred_language'] as String? ?? 'fr';
+    });
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  Future<void> _saveProfile() async {
+    final displayName = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    if (displayName.isEmpty || email.isEmpty) {
+      _showMessage('Renseignez votre nom et votre adresse e-mail.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final result =
+          await widget.api.patch(
+                'users/me/profile',
+                bearerToken: _token,
+                body: {
+                  'display_name': displayName,
+                  'email': email,
+                  'phone_number': phone.isEmpty ? null : phone,
+                  'preferred_country_id': _countryId,
+                  'preferred_language': _language,
+                },
+              )
+              as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _user = result;
+        _page = _ProfilePage.home;
+        _editingProfileField = null;
+      });
+      _showMessage('Votre profil a été mis à jour.');
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } on Object {
+      if (mounted) _showMessage('La mise à jour a échoué. Réessayez.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    final refreshToken = AuthState.instance.refreshToken;
+    try {
+      if (refreshToken != null) {
+        await widget.api.post(
+          'auth/logout',
+          body: {'refresh_token': refreshToken},
+          bearerToken: _token,
+        );
+      }
+    } on Object {
+      // Local credentials are cleared even if the server cannot be reached.
+    }
+    await AuthState.instance.clearTokens();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
+  Future<void> _requestDeletion() async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Demander la suppression du compte ?'),
+        content: const Text(
+          'Votre demande sera transmise à TVChap. Vous pourrez continuer à utiliser votre compte pendant son traitement.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Envoyer la demande'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await widget.api.post(
+        'users/me/deletion-request',
+        body: const {},
+        bearerToken: _token,
+      );
+      if (mounted) _showMessage('Votre demande de suppression a été envoyée.');
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_page == _ProfilePage.home) {
+      return ColoredBox(color: Colors.white, child: _buildHome());
+    }
+    final title = switch (_page) {
+      _ProfilePage.edit => 'Modifier mon profil',
+      _ProfilePage.subscriptions => 'Mes abonnements',
+      _ProfilePage.payments => 'Mes paiements',
+      _ProfilePage.usage => 'Ma consommation Internet',
+      _ProfilePage.notifications => 'Notifications',
+      _ProfilePage.devices => 'Appareils connectés',
+      _ProfilePage.settings => 'Paramètres',
+      _ProfilePage.home => 'Profil',
+    };
+    return ColoredBox(
+      color: Colors.white,
+      child: Column(
+        children: [
+          _pageHeader(title),
+          Expanded(
+            child: switch (_page) {
+              _ProfilePage.edit => _buildEditPage(),
+              _ProfilePage.subscriptions => _buildSubscriptionsPage(),
+              _ProfilePage.payments => _buildPaymentsPage(),
+              _ProfilePage.usage => _buildUsagePage(),
+              _ProfilePage.notifications => _buildNotificationsPage(),
+              _ProfilePage.devices => _buildDevicesPage(),
+              _ProfilePage.settings => _buildSettingsPage(),
+              _ProfilePage.home => const SizedBox.shrink(),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pageHeader(String title) => Container(
+    height: 52,
+    color: Colors.white,
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Retour',
+          onPressed: () => setState(() => _page = _ProfilePage.home),
+          icon: const TvChapIcon(TvChapIcons.arrowBack, color: _profileNavy),
+        ),
+        Expanded(
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _profileNavy,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 48),
+      ],
+    ),
+  );
+
+  Widget _buildHome() => Column(
+    children: [
+      TvChapHeader(
+        onNotifications: () =>
+            setState(() => _page = _ProfilePage.notifications),
+      ),
+      Expanded(
+        child: RefreshIndicator(
+          onRefresh: _loadProfile,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+            children: [
+              if (_loading && _user == null)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(
+                    child: CircularProgressIndicator(color: _profileBlue),
+                  ),
+                )
+              else if (_error != null)
+                _errorCard(_error!, onRetry: _loadProfile)
+              else ...[
+                _userCard(),
+                const SizedBox(height: 12),
+                _subscriptionSummary(),
+                const SizedBox(height: 20),
+                const _SectionLabel('Mon compte'),
+                const SizedBox(height: 8),
+                _menuCard([
+                  _MenuItem(
+                    'Mes informations',
+                    Icons.person_outline_rounded,
+                    () => _open(_ProfilePage.edit),
+                  ),
+                  _MenuItem(
+                    'Mon abonnement',
+                    Icons.mail_outline_rounded,
+                    () => _open(_ProfilePage.subscriptions),
+                  ),
+                  _MenuItem(
+                    'Mes paiements',
+                    Icons.credit_card_rounded,
+                    () => _open(_ProfilePage.payments),
+                  ),
+                  _MenuItem(
+                    'Ma consommation Internet',
+                    Icons.data_usage_rounded,
+                    () => _open(_ProfilePage.usage),
+                  ),
+                  _MenuItem(
+                    'Mes favoris',
+                    Icons.favorite_outline_rounded,
+                    () => widget.onOpenTab(2),
+                  ),
+                  _MenuItem(
+                    'Mon historique',
+                    Icons.history_rounded,
+                    () => widget.onOpenTab(3),
+                  ),
+                  _MenuItem(
+                    'Paramètres',
+                    Icons.settings_outlined,
+                    () => _open(_ProfilePage.settings),
+                  ),
+                  _MenuItem(
+                    'Notifications',
+                    Icons.notifications_none_rounded,
+                    () => _open(_ProfilePage.notifications),
+                  ),
+                  _MenuItem(
+                    'Appareils connectés',
+                    Icons.devices_other_rounded,
+                    () => _open(_ProfilePage.devices),
+                  ),
+                  _MenuItem(
+                    'Demander la suppression du compte',
+                    Icons.person_remove_alt_1_rounded,
+                    _requestDeletion,
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _logout,
+                    icon: const TvChapIcon(
+                      TvChapIcons.logOut,
+                      color: _profileBlue,
+                    ),
+                    label: const Text('Se déconnecter'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _profileBlue,
+                      backgroundColor: const Color(0xFFE8EDF8),
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _userCard() {
+    final user = _user ?? const <String, dynamic>{};
+    final name = (user['display_name'] as String?)?.trim();
+    final email = user['email'] as String? ?? 'Adresse e-mail non renseignée';
+    final phone = user['phone_number'] as String? ?? 'Téléphone non renseigné';
+    return InkWell(
+      onTap: () => _open(_ProfilePage.edit),
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _profilePale,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
+          children: [
+            _profileAvatar(size: 92, background: const Color(0xFFDCE4F3)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name?.isNotEmpty == true ? name! : 'Utilisateur TVChap',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: _profileNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: _profileNavy),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.call_rounded,
+                        size: 14,
+                        color: _profileMuted,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          phone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _profileNavy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const TvChapIcon(
+              TvChapIcons.chevronRight,
+              color: _profileNavy,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _profileAvatar({double size = 56, Color background = _profilePale}) =>
+      Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+        alignment: Alignment.center,
+        child: TvChapIcon(
+          TvChapIcons.userFilled,
+          size: size * .52,
+          color: _profileBlue,
+        ),
+      );
+
+  Map<String, dynamic>? get _activeSubscription {
+    for (final subscription in _subscriptions) {
+      if (subscription['status'] == 'active') return subscription;
+    }
+    return null;
+  }
+
+  Widget _subscriptionSummary() {
+    final subscription = _activeSubscription;
+    final plan = subscription?['plan'] is Map
+        ? Map<String, dynamic>.from(subscription!['plan'] as Map)
+        : null;
+    final active = subscription != null;
+    return InkWell(
+      onTap: () => _open(_ProfilePage.subscriptions),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 78,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_profileBlue, _profileNavy],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 32,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.workspace_premium_rounded,
+                    color: const Color(0xFFFFC94A),
+                    size: 27,
+                  ),
+                  const SizedBox(height: 2),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    color: Colors.white,
+                    size: 19,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    active ? 'Abonnement Actif' : 'Aucun abonnement actif',
+                    style: const TextStyle(
+                      color: Color(0xFF8FE59C),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    plan?['name'] as String? ?? 'Découvrez nos formules',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (subscription?['expires_at'] != null) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      'Expire le : ${_formatDate(subscription!['expires_at'] as String)}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 5),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: active
+                      ? const Color(0xFFD8F5DF)
+                      : const Color(0xFFE8EBF2),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(
+                  active ? 'Actif' : 'Inactif',
+                  style: TextStyle(
+                    color: active ? const Color(0xFF205D35) : _profileNavy,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Colors.white,
+              size: 23,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menuCard(List<_MenuItem> items) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _profileLine),
+    ),
+    child: Column(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          _menuRow(items[i]),
+          if (i != items.length - 1)
+            const Padding(
+              padding: EdgeInsets.only(left: 52),
+              child: Divider(height: 1, color: _profileLine),
+            ),
+        ],
+      ],
+    ),
+  );
+
+  Widget _menuRow(_MenuItem item) => InkWell(
+    onTap: item.action,
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(
+      height: 45,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            Icon(item.icon, color: _profileNavy, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _profileNavy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const TvChapIcon(
+              TvChapIcons.chevronRight,
+              color: _profileNavy,
+              size: 19,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildEditPage() => Column(
+    children: [
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          children: [
+            Center(
+              child: Column(
+                children: [
+                  _profileAvatar(
+                    size: 100,
+                    background: const Color(0xFFE6EAF2),
+                  ),
+                  const SizedBox(height: 9),
+                  const Text(
+                    'Photo de profil',
+                    style: TextStyle(color: _profileMuted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            _profileField(
+              'Nom complet',
+              _nameController,
+              TvChapIcons.user,
+              fieldKey: 'name',
+              keyboardType: TextInputType.name,
+            ),
+            _profileField(
+              'Adresse e-mail',
+              _emailController,
+              TvChapIcons.mail,
+              fieldKey: 'email',
+              keyboardType: TextInputType.emailAddress,
+            ),
+            _profileField(
+              'Numéro de téléphone',
+              _phoneController,
+              TvChapIcons.phone,
+              fieldKey: 'phone',
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 3),
+            const _SectionLabel('Informations complémentaires'),
+            const SizedBox(height: 9),
+            _countryProfileField(),
+            const SizedBox(height: 10),
+            _languageProfileField(),
+          ],
+        ),
+      ),
+      SafeArea(
+        top: false,
+        child: Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: AuthPrimaryButton(
+            label: 'Enregistrer les modifications',
+            onPressed: _saving ? null : _saveProfile,
+            loading: _saving,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _profileField(
+    String label,
+    TextEditingController controller,
+    TvChapIcons icon, {
+    required String fieldKey,
+    TextInputType? keyboardType,
+  }) {
+    final editing = _editingProfileField == fieldKey;
+    if (editing) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 2, bottom: 4),
+              child: Text(
+                label,
+                style: const TextStyle(color: _profileMuted, fontSize: 11),
+              ),
+            ),
+            AuthField(
+              controller: controller,
+              hint: label,
+              icon: icon,
+              keyboardType: keyboardType,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+            ),
+          ],
+        ),
+      );
+    }
+    return InkWell(
+      onTap: () => setState(() => _editingProfileField = fieldKey),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: _profileLine)),
+        ),
+        child: Row(
+          children: [
+            TvChapIcon(icon, color: _profileNavy, size: 22),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(color: _profileMuted, fontSize: 11),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    controller.text.isEmpty ? 'Non renseigné' : controller.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _profileNavy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _countryProfileField() {
+    final country = _countries
+        .where((item) => item.id == _countryId)
+        .firstOrNull;
+    if (_editingProfileField == 'country') {
+      return DropdownButtonFormField<String>(
+        initialValue: _countries.any((item) => item.id == _countryId)
+            ? _countryId
+            : null,
+        decoration: _profileInputDecoration(
+          'Pays de résidence',
+          Icons.public_rounded,
+        ),
+        items: _countries
+            .map(
+              (item) => DropdownMenuItem(
+                value: item.id,
+                child: Text('${_countryFlag(item.code)}  ${item.name}'),
+              ),
+            )
+            .toList(),
+        onChanged: (value) => setState(() => _countryId = value),
+      );
+    }
+    return InkWell(
+      onTap: () => setState(() => _editingProfileField = 'country'),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _profileLine),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.public_rounded, color: _profileNavy, size: 21),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                country == null
+                    ? 'Pays de résidence'
+                    : '${_countryFlag(country.code)}  ${country.name}',
+                style: TextStyle(
+                  color: country == null ? _profileMuted : _profileNavy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Icon(Icons.keyboard_arrow_down_rounded, color: _profileMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _languageProfileField() {
+    if (_editingProfileField == 'language') {
+      return DropdownButtonFormField<String>(
+        initialValue: _language,
+        decoration: _profileInputDecoration(
+          'Langue préférée',
+          Icons.language_rounded,
+        ),
+        items: const [
+          DropdownMenuItem(value: 'fr', child: Text('Français')),
+          DropdownMenuItem(value: 'en', child: Text('English')),
+        ],
+        onChanged: (value) => setState(() => _language = value ?? 'fr'),
+      );
+    }
+    return InkWell(
+      onTap: () => setState(() => _editingProfileField = 'language'),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: _profileLine),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.language_rounded, color: _profileNavy, size: 21),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Langue préférée',
+                    style: TextStyle(color: _profileMuted, fontSize: 10),
+                  ),
+                  Text(
+                    _language == 'fr' ? 'Français' : 'English',
+                    style: const TextStyle(
+                      color: _profileNavy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.keyboard_arrow_down_rounded, color: _profileMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _profileInputDecoration(String label, IconData icon) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: _profileNavy, size: 21),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: authBorder, width: 1.1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: authBorder, width: 1.1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: authBlue, width: 1.4),
+        ),
+      );
+
+  Widget _buildSubscriptionsPage() {
+    final active = _activeSubscription;
+    final activePlan = active?['plan'] is Map
+        ? Map<String, dynamic>.from(active!['plan'] as Map)
+        : null;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      children: [
+        if (active == null)
+          _subscriptionEmptyHero()
+        else
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: _profilePale,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 34,
+                      backgroundColor: Color(0xFFD8F5DF),
+                      child: Icon(
+                        Icons.check_rounded,
+                        color: Color(0xFF139447),
+                        size: 40,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Abonnement actif',
+                            style: TextStyle(
+                              color: _profileNavy,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            activePlan?['name'] as String? ?? 'Formule active',
+                            style: const TextStyle(
+                              color: _profileNavy,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Expire le : ${_formatDate(active['expires_at'] as String?)}',
+                            style: const TextStyle(
+                              color: _profileNavy,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: FilledButton(
+                    onPressed: _showPlanOptions,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _profileBlue,
+                    ),
+                    child: const Text('Renouveler mon abonnement'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        _sectionHeader(
+          'Historique de mes abonnements',
+          action: 'Voir tout',
+          onTap: () =>
+              _showMessage('Tous les abonnements disponibles sont affichés.'),
+        ),
+        const SizedBox(height: 8),
+        if (_subscriptions.isEmpty)
+          _emptyCard(
+            'Aucun abonnement',
+            'Votre historique d’abonnement sera affiché ici.',
+            Icons.calendar_month_rounded,
+          )
+        else
+          ..._subscriptions.map(_subscriptionTile),
+        const SizedBox(height: 18),
+        _sectionHeader(
+          'Mes paiements',
+          action: 'Voir tout',
+          onTap: () => _open(_ProfilePage.payments),
+        ),
+        const SizedBox(height: 8),
+        if (_payments.isEmpty)
+          _emptyCard(
+            'Aucun paiement',
+            'Les transactions apparaîtront après votre premier paiement.',
+            Icons.credit_card_rounded,
+          )
+        else
+          ..._payments.take(3).map(_paymentTile),
+      ],
+    );
+  }
+
+  Widget _subscriptionEmptyHero() => Container(
+    padding: const EdgeInsets.all(17),
+    decoration: BoxDecoration(
+      color: _profilePale,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            const CircleAvatar(
+              radius: 36,
+              backgroundColor: Color(0xFFDCEBDD),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                color: Color(0xFF158B4A),
+                size: 39,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Aucun abonnement actif',
+                    style: TextStyle(
+                      color: _profileNavy,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  SizedBox(height: 5),
+                  Text(
+                    'Découvrez les formules TVChap',
+                    style: TextStyle(color: _profileNavy, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: FilledButton(
+            onPressed: _showPlanOptions,
+            style: FilledButton.styleFrom(backgroundColor: _profileBlue),
+            child: const Text('Découvrir les formules'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showPlanOptions() async {
+    if (_plans.isEmpty) {
+      _showMessage('Aucune formule active n’est disponible pour le moment.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+          children: [
+            const Text(
+              'Choisir une formule',
+              style: TextStyle(
+                color: _profileNavy,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ..._plans.map(
+              (plan) => ListTile(
+                leading: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: _profileBlue,
+                ),
+                title: Text(plan['name'] as String? ?? 'Formule TVChap'),
+                subtitle: Text(
+                  '${_formatAmount(plan['price_amount'])} ${plan['currency'] ?? 'XOF'}',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMessage(
+                    'Le paiement de cette formule n’est pas encore disponible.',
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _subscriptionTile(Map<String, dynamic> item) {
+    final plan = item['plan'] is Map
+        ? Map<String, dynamic>.from(item['plan'] as Map)
+        : const <String, dynamic>{};
+    final status = item['status'] as String? ?? 'pending';
+    final active = status == 'active';
+    final startDate = _formatDate(item['starts_at'] as String?);
+    final expiryDate = _formatDate(item['expires_at'] as String?);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: _profileLine),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 21,
+            backgroundColor: _profilePale,
+            child: Icon(
+              Icons.calendar_month_rounded,
+              color: _profileNavy,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan['name'] as String? ?? 'Abonnement TVChap',
+                  style: const TextStyle(
+                    color: _profileNavy,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  '$startDate – $expiryDate',
+                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          _statusPill(_localizedStatus(status), active),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentsPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+    children: _payments.isEmpty
+        ? [
+            _emptyCard(
+              'Aucun paiement',
+              'Vos transactions s’afficheront ici.',
+              Icons.credit_card_rounded,
+            ),
+          ]
+        : _payments.map(_paymentTile).toList(),
+  );
+
+  Widget _paymentTile(Map<String, dynamic> item) {
+    final status = item['status'] as String? ?? 'pending';
+    final successful = status == 'succeeded';
+    final date = _formatDate(item['created_at'] as String?);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: _profileLine),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 22,
+            backgroundColor: Color(0xFFFFF0C5),
+            child: Icon(
+              Icons.account_balance_wallet_rounded,
+              color: _profileNavy,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item['plan_name'] as String? ?? 'Paiement TVChap',
+                  style: const TextStyle(
+                    color: _profileNavy,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  '$date • ${item['payment_method'] ?? item['provider_code'] ?? ''}',
+                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                ),
+                Text(
+                  '${_formatAmount(item['amount'])} ${item['currency'] ?? 'XOF'}',
+                  style: const TextStyle(
+                    color: _profileNavy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _statusPill(_localizedStatus(status), successful),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUsagePage() {
+    final totalBytes = _history.fold<int>(
+      0,
+      (total, item) => total + ((item['data_bytes'] as num?)?.toInt() ?? 0),
+    );
+    final totalSeconds = _history.fold<int>(
+      0,
+      (total, item) =>
+          total + ((item['duration_seconds'] as num?)?.toInt() ?? 0),
+    );
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        _emptyCard(
+          'Consommation Internet',
+          '${_formatBytes(totalBytes)} utilisés sur ${_history.length} lectures',
+          Icons.data_usage_rounded,
+        ),
+        const SizedBox(height: 14),
+        _statRow(
+          'Temps de visionnage',
+          _formatDuration(totalSeconds),
+          Icons.schedule_rounded,
+        ),
+        const SizedBox(height: 8),
+        _statRow(
+          'Historique des lectures',
+          '${_history.length} chaînes',
+          Icons.live_tv_rounded,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Le volume consommé est calculé à partir des données de lecture remontées par le serveur.',
+          style: TextStyle(color: _profileMuted, fontSize: 12, height: 1.4),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNotificationsPage() => RefreshIndicator(
+    onRefresh: _loadProfile,
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: _notifications.isEmpty
+          ? [
+              _emptyCard(
+                'Aucune notification',
+                'Vos notifications TVChap apparaîtront ici.',
+                Icons.notifications_none_rounded,
+              ),
+            ]
+          : _notifications.map((item) => _notificationTile(item)).toList(),
+    ),
+  );
+
+  Widget _notificationTile(Map<String, dynamic> item) {
+    final read = item['read_at'] != null;
+    return InkWell(
+      onTap: read ? null : () => _markNotificationRead(item),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: read ? Colors.white : const Color(0xFFEAF0FC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _profileLine),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.notifications_active_outlined,
+              color: _profileBlue,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item['title'] as String? ?? 'Notification',
+                    style: const TextStyle(
+                      color: _profileNavy,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item['body'] as String? ?? '',
+                    style: const TextStyle(color: _profileMuted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    _formatDate(item['created_at'] as String?),
+                    style: const TextStyle(color: _profileMuted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            if (!read)
+              const CircleAvatar(radius: 4, backgroundColor: _profileBlue),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _markNotificationRead(Map<String, dynamic> item) async {
+    try {
+      await widget.api.patch(
+        'users/me/notifications/${item['id']}/read',
+        body: const {},
+        bearerToken: _token,
+      );
+      if (!mounted) return;
+      setState(() => item['read_at'] = DateTime.now().toIso8601String());
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  Widget _buildDevicesPage() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: _devices.isEmpty
+        ? [
+            _emptyCard(
+              'Aucun appareil connecté',
+              'Les appareils seront listés après leur enregistrement auprès de TVChap.',
+              Icons.devices_other_rounded,
+            ),
+          ]
+        : _devices.map((device) => _deviceTile(device)).toList(),
+  );
+
+  Widget _deviceTile(Map<String, dynamic> item) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _profileLine),
+    ),
+    child: Row(
+      children: [
+        const CircleAvatar(
+          backgroundColor: _profilePale,
+          child: Icon(Icons.phone_android_rounded, color: _profileNavy),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _platformName(item['platform'] as String? ?? ''),
+                style: const TextStyle(
+                  color: _profileNavy,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Dernière activité : ${_formatDate(item['last_seen_at'] as String?)}',
+                style: const TextStyle(color: _profileMuted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        _statusPill(
+          item['is_active'] == true ? 'Actif' : 'Inactif',
+          item['is_active'] == true,
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildSettingsPage() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      _menuCard([
+        _MenuItem(
+          'Modifier mon profil',
+          Icons.person_outline_rounded,
+          () => _open(_ProfilePage.edit),
+        ),
+        _MenuItem(
+          'Gérer les notifications',
+          Icons.notifications_none_rounded,
+          () => _open(_ProfilePage.notifications),
+        ),
+        _MenuItem(
+          'Appareils connectés',
+          Icons.devices_other_rounded,
+          () => _open(_ProfilePage.devices),
+        ),
+      ]),
+      const SizedBox(height: 14),
+      _emptyCard(
+        'Langue préférée',
+        _language == 'fr' ? 'Français' : 'English',
+        Icons.language_rounded,
+      ),
+    ],
+  );
+
+  Widget _sectionHeader(String title, {String? action, VoidCallback? onTap}) =>
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: _profileNavy,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onTap,
+              child: Text(
+                action,
+                style: const TextStyle(
+                  color: _profileBlue,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      );
+
+  Widget _statusPill(String label, bool positive) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+    decoration: BoxDecoration(
+      color: positive ? const Color(0xFFD8F5DF) : const Color(0xFFE8EBF2),
+      borderRadius: BorderRadius.circular(7),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        color: positive ? const Color(0xFF205D35) : _profileNavy,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+  );
+
+  Widget _emptyCard(String title, String description, IconData icon) =>
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: _profileLine),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: _profilePale,
+              child: Icon(icon, color: _profileBlue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: _profileNavy,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: const TextStyle(
+                      color: _profileMuted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _statRow(String label, String value, IconData icon) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: _profileLine),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: _profileBlue),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: _profileNavy,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            color: _profileNavy,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _errorCard(String message, {required VoidCallback onRetry}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 28),
+    child: Column(
+      children: [
+        const Icon(Icons.cloud_off_rounded, color: _profileMuted, size: 38),
+        const SizedBox(height: 10),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _profileMuted),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+      ],
+    ),
+  );
+
+  void _open(_ProfilePage page) => setState(() => _page = page);
+
+  String _formatDate(String? value) {
+    if (value == null || value.isEmpty) return 'Date à confirmer';
+    final parsed = DateTime.tryParse(value)?.toLocal();
+    if (parsed == null) return 'Date à confirmer';
+    const months = [
+      'janv.',
+      'févr.',
+      'mars',
+      'avr.',
+      'mai',
+      'juin',
+      'juil.',
+      'août',
+      'sept.',
+      'oct.',
+      'nov.',
+      'déc.',
+    ];
+    return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+  }
+
+  String _formatAmount(dynamic amount) =>
+      amount is num ? amount.toInt().toString() : '0';
+
+  String _localizedStatus(String status) => switch (status) {
+    'active' || 'succeeded' => 'Réussi',
+    'expired' => 'Expiré',
+    'cancelled' => 'Annulé',
+    'failed' => 'Échoué',
+    'refunded' => 'Remboursé',
+    _ => 'En attente',
+  };
+
+  String _formatBytes(int bytes) {
+    if (bytes <= 0) return '0 Mo';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} Ko';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
+  }
+
+  String _formatDuration(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    if (hours > 0) return '$hours h $minutes min';
+    return '$minutes min';
+  }
+
+  String _platformName(String platform) => switch (platform) {
+    'android' => 'Appareil Android',
+    'ios' => 'Appareil iOS',
+    'web' => 'Navigateur Web',
+    _ => 'Appareil TVChap',
+  };
+
+  String _countryFlag(String code) => code.length != 2
+      ? '🌍'
+      : code
+            .toUpperCase()
+            .codeUnits
+            .map((unit) => String.fromCharCode(0x1F1E6 + unit - 65))
+            .join();
+}
+
+class _MenuItem {
+  const _MenuItem(this.title, this.icon, this.action);
+
+  final String title;
+  final IconData icon;
+  final VoidCallback action;
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    label,
+    style: const TextStyle(
+      color: _profileNavy,
+      fontSize: 17,
+      fontWeight: FontWeight.w800,
+    ),
+  );
+}

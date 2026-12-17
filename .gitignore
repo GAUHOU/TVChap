@@ -1,0 +1,30 @@
+.local/minio/
+.local/minio.log
+backend/.env
+infrastructure/.env.production
+
+# Local secrets and environment overrides (keep example templates versioned).
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Generated dependencies, caches, and build outputs.
+**/.venv/
+**/node_modules/
+**/.next/
+**/.dart_tool/
+**/build/
+**/coverage/
+**/dist/
+*.apk
+*.aab
+*.log
+
+# Machine-specific configuration.
+mobile/android/local.properties
+infrastructure/.env.production
