@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/auth_state.dart';
+import '../auth/login_screen.dart';
 import '../catalog/catalog_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -32,6 +33,13 @@ class _SplashScreenState extends State<SplashScreen> {
         MaterialPageRoute<void>(
           builder: (_) => CatalogScreen(phoneNumber: phone),
         ),
+      );
+      return;
+    }
+    if (AuthState.instance.hasAuthenticatedBefore ||
+        AuthState.instance.sessionStorageUnavailable) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       );
       return;
     }

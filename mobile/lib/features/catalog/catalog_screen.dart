@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:country_picker/country_picker.dart' as phone_picker;
 
@@ -9,6 +7,7 @@ import '../../core/ui/tvchap_icons.dart';
 import '../player/player_screen.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
+import 'hero_mirror_carousel.dart';
 import '../profile/profile_screen.dart';
 
 const _navy = Color(0xFF102A55);
@@ -35,14 +34,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final _api = ApiClient();
   late final _repository = CatalogRepository(_api);
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
+  final _countrySearchController = TextEditingController();
+  final _countrySearchFocusNode = FocusNode();
 
   List<Country> _countries = const [];
   List<Category> _categories = const [];
   List<Channel> _channels = const [];
   List<Channel> _freeChannels = const [];
   final Set<String> _favoriteChannelIds = <String>{};
-  Timer? _heroCarouselTimer;
-  int _heroPage = 0;
   String? _countryCode;
   String? _categorySlug;
   String _search = '';
@@ -50,6 +50,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String? _error;
   bool _loading = true;
   bool _showRecommendations = false;
+  bool _searchOverlayVisible = false;
+  bool _countryOverlayVisible = false;
+  String _countrySearch = '';
   int _selectedTab = 0;
   int _requestNumber = 0;
 
@@ -64,8 +67,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   @override
   void dispose() {
-    _heroCarouselTimer?.cancel();
     _searchController.dispose();
+    _searchFocusNode.dispose();
+    _countrySearchController.dispose();
+    _countrySearchFocusNode.dispose();
     _api.close();
     super.dispose();
   }
@@ -108,12 +113,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
         _channels = channels;
         _freeChannels = freeChannels;
         _countryCode = selectedCountry;
-        _heroPage = 0;
         if (!_categories.any((category) => category.slug == _categorySlug)) {
           _categorySlug = null;
         }
       });
-      _configureHeroCarousel();
     } on ApiException catch (error) {
       if (!mounted || requestNumber != _requestNumber) return;
       setState(() => _error = error.message);
@@ -131,6 +134,89 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Country? get _selectedCountry =>
       _firstOrNull(_countries.where((country) => country.code == _countryCode));
+
+  void _openGlobalSearch() {
+    FocusScope.of(context).unfocus();
+    _searchController.clear();
+    _countrySearchController.clear();
+    setState(() {
+      _search = '';
+      _countrySearch = '';
+      _countryOverlayVisible = false;
+      _searchOverlayVisible = true;
+    });
+  }
+
+  void _closeGlobalSearch() {
+    FocusScope.of(context).unfocus();
+    _searchController.clear();
+    setState(() {
+      _search = '';
+      _searchOverlayVisible = false;
+    });
+  }
+
+  void _openCountrySelection() {
+    FocusScope.of(context).unfocus();
+    _countrySearchController.clear();
+    setState(() {
+      _countrySearch = '';
+      _searchOverlayVisible = false;
+      _countryOverlayVisible = true;
+    });
+  }
+
+  void _closeCountrySelection() {
+    FocusScope.of(context).unfocus();
+    _countrySearchController.clear();
+    setState(() {
+      _countrySearch = '';
+      _countryOverlayVisible = false;
+    });
+  }
+
+  void _selectCountry(Country country) {
+    FocusScope.of(context).unfocus();
+    _countrySearchController.clear();
+    setState(() {
+      _countryCode = country.code;
+      _categorySlug = null;
+      _countrySearch = '';
+      _countryOverlayVisible = false;
+    });
+    _loadCatalog();
+  }
+
+  List<Country> get _filteredCountryOptions {
+    final query = _countrySearch.trim().toLowerCase();
+    if (query.isEmpty) return _countries;
+    return _countries
+        .where(
+          (country) =>
+              country.name.toLowerCase().contains(query) ||
+              country.code.toLowerCase().contains(query),
+        )
+        .toList(growable: false);
+  }
+
+  List<Channel> get _globalSearchResults {
+    final query = _search.trim().toLowerCase();
+    if (query.isEmpty) return const [];
+    return _channels
+        .where((channel) {
+          final searchable = <String>[
+            channel.name,
+            channel.slug,
+            channel.country.name,
+            channel.country.code,
+            ...channel.categories.expand(
+              (category) => [category.name, category.slug],
+            ),
+          ];
+          return searchable.any((value) => value.toLowerCase().contains(query));
+        })
+        .toList(growable: false);
+  }
 
   String? _phoneCountryIso(List<Country> activeCountries) {
     final requestedIso = widget.preferredPhoneCountryIso?.toUpperCase();
@@ -164,20 +250,41 @@ class _CatalogScreenState extends State<CatalogScreen> {
       .where((channel) => channel.country.code == _countryCode)
       .toList(growable: false);
 
-  List<Channel> get _heroChannels {
-    final localChannels = _countryChannels;
-    return (localChannels.isNotEmpty ? localChannels : _channels)
-        .take(6)
-        .toList(growable: false);
-  }
-
-  void _configureHeroCarousel() {
-    _heroCarouselTimer?.cancel();
-    if (_heroChannels.length < 2) return;
-    _heroCarouselTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted) return;
-      setState(() => _heroPage = (_heroPage + 1) % _heroChannels.length);
-    });
+  List<HeroSlideData> get _heroSlides {
+    final slides = <HeroSlideData>[];
+    for (final channel in _freeChannels) {
+      // Use the three banner slots of each free channel. Empty image slots
+      // are skipped so they never become blank carousel pages.
+      final slideCountBeforeChannel = slides.length;
+      final bannerCount = channel.bannerUrls.length < 3
+          ? channel.bannerUrls.length
+          : 3;
+      for (var index = 0; index < bannerCount; index++) {
+        final bannerUrl = channel.bannerUrls[index].trim();
+        if (bannerUrl.isEmpty) continue;
+        final rawDescription = index < channel.bannerDescriptions.length
+            ? channel.bannerDescriptions[index].trim()
+            : '';
+        slides.add((
+          channel: channel,
+          bannerUrl: bannerUrl,
+          logoUrl: null,
+          bannerDescription: rawDescription.isEmpty ? null : rawDescription,
+        ));
+      }
+      if (slides.length == slideCountBeforeChannel) {
+        final logoUrl = channel.logoUrl?.trim();
+        if (logoUrl != null && logoUrl.isNotEmpty) {
+          slides.add((
+            channel: channel,
+            bannerUrl: null,
+            logoUrl: logoUrl,
+            bannerDescription: null,
+          ));
+        }
+      }
+    }
+    return slides;
   }
 
   List<Channel> get _searchedChannels {
@@ -231,31 +338,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _page,
-    body: SafeArea(
-      bottom: false,
-      child: IndexedStack(
-        index: _selectedTab,
-        children: [
-          _showRecommendations ? _buildRecommendations() : _buildHome(),
-          _buildPopularChannels(),
-          _buildFavorites(),
-          _buildUtilityPage(
-            title: 'Historique',
-            icon: TvChapIcons.history,
-            message: 'Vos dernières lectures apparaîtront ici.',
-            showSearch: true,
-            showProfile: true,
-          ),
-          ProfileScreen(
-            api: _api,
-            onOpenTab: (index) => setState(() => _selectedTab = index),
-          ),
-        ],
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_searchOverlayVisible && !_countryOverlayVisible,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _searchOverlayVisible) _closeGlobalSearch();
+      if (!didPop && _countryOverlayVisible) _closeCountrySelection();
+    },
+    child: Scaffold(
+      backgroundColor: _page,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IndexedStack(
+              index: _selectedTab,
+              children: [
+                _showRecommendations ? _buildRecommendations() : _buildHome(),
+                _buildPopularChannels(),
+                _buildFavorites(),
+                _buildUtilityPage(
+                  title: 'Historique',
+                  icon: TvChapIcons.history,
+                  message: 'Vos dernières lectures apparaîtront ici.',
+                  showSearch: true,
+                ),
+                ProfileScreen(
+                  api: _api,
+                  onOpenTab: (index) => setState(() => _selectedTab = index),
+                  onOpenSearch: _openGlobalSearch,
+                ),
+              ],
+            ),
+            if (_searchOverlayVisible)
+              Positioned.fill(child: _buildGlobalSearchOverlay()),
+            if (_countryOverlayVisible)
+              Positioned.fill(child: _buildCountrySelectionOverlay()),
+          ],
+        ),
       ),
+      bottomNavigationBar: _searchOverlayVisible || _countryOverlayVisible
+          ? null
+          : _buildBottomNavigation(),
     ),
-    bottomNavigationBar: _buildBottomNavigation(),
   );
 
   Widget _buildBottomNavigation() => Container(
@@ -339,11 +464,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _buildHome() {
     final freeChannels = _freeChannels;
-    final featuredChannels = _heroChannels;
+    final featuredChannels = _heroSlides;
     final popular = _channels.take(8).toList(growable: false);
     return Column(
       children: [
-        _mainTabHeader(null, showSearch: true, showProfile: true),
+        _mainTabHeader(
+          null,
+          showSearch: true,
+          center: _countryPicker(),
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _loadCatalog(loadCountries: true),
@@ -351,10 +480,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                _countryPicker(),
-                const SizedBox(height: 12),
-                _searchBox(home: true),
-                const SizedBox(height: 18),
+                const SizedBox(height: 8),
                 if (_error != null) _buildError(),
                 if (_loading && _channels.isEmpty)
                   const Padding(
@@ -365,7 +491,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   )
                 else ...[
                   if (featuredChannels.isNotEmpty)
-                    _homeHeroCarousel(featuredChannels)
+                    HeroMirrorCarousel(
+                      slides: featuredChannels,
+                      resolveMediaUrl: _api.resolveMediaUrl,
+                      onTapSlide: _showChannelDetails,
+                    )
                   else
                     _emptyEventBanner(),
                   const SizedBox(height: 22),
@@ -423,330 +553,316 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _mainTabHeader(
     String? title, {
     bool showSearch = false,
-    bool showProfile = false,
-  }) => TvChapHeader(
-    title: title,
-    onNotifications: () =>
-        _showMessage('Vous n’avez pas de nouvelle notification.'),
-    onSearch: showSearch ? () => setState(() => _selectedTab = 1) : null,
-    onProfile: showProfile ? () => setState(() => _selectedTab = 4) : null,
-  );
+    Widget? center,
+  }) =>
+      TvChapHeader(
+        title: title,
+        center: center,
+        onNotifications: () =>
+            _showMessage('Vous n’avez pas de nouvelle notification.'),
+        onSearch: showSearch ? _openGlobalSearch : null,
+      );
 
-  Widget _countryPicker() => _countries.isEmpty
-      ? const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TvChapIcon(TvChapIcons.globe, color: _navy, size: 18),
-            SizedBox(width: 8),
-            Text(
-              'Aucun pays actif',
-              style: TextStyle(
-                color: _navy,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        )
-      : PopupMenuButton<String>(
-          tooltip: 'Choisir un pays',
-          onSelected: (code) {
-            setState(() {
-              _countryCode = code;
-              _categorySlug = null;
-            });
-            _loadCatalog();
-          },
-          itemBuilder: (context) => _countries
-              .map(
-                (country) => PopupMenuItem(
-                  value: country.code,
-                  child: _countryMenuRow(country),
-                ),
-              )
-              .toList(growable: false),
+  Widget _countryPicker() => Semantics(
+    button: true,
+    label: 'Choisir un pays',
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _openCountrySelection,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_selectedCountry != null)
-                _countryFlag(_selectedCountry!, size: 20)
+                _countryFlag(_selectedCountry!, size: 18)
               else
-                const TvChapIcon(TvChapIcons.globe, color: _navy, size: 18),
-              const SizedBox(width: 8),
-              Text(
-                _selectedCountry?.name ?? 'Choisir un pays',
-                style: const TextStyle(
-                  color: _navy,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                const TvChapIcon(TvChapIcons.globe, color: _navy, size: 17),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  _selectedCountry?.name ??
+                      (_countries.isEmpty ? 'Aucun pays actif' : 'Pays'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              const TvChapIcon(TvChapIcons.chevronDown, color: _navy, size: 18),
+              const SizedBox(width: 3),
+              const TvChapIcon(
+                TvChapIcons.chevronDown,
+                color: _navy,
+                size: 15,
+              ),
             ],
           ),
-        );
-
-  Widget _countryMenuRow(Country country) => Row(
-    children: [
-      _countryFlag(country, size: 19),
-      const SizedBox(width: 9),
-      Text(country.name),
-    ],
-  );
-
-  Widget _searchBox({required bool home}) => TextField(
-    controller: _searchController,
-    onChanged: (value) => setState(() => _search = value),
-    onSubmitted: home ? (_) => _openChannels() : null,
-    textInputAction: TextInputAction.search,
-    decoration: InputDecoration(
-      hintText: 'Rechercher une chaîne…',
-      prefixIcon: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12),
-        child: TvChapIcon(TvChapIcons.search, color: _navy, size: 20),
-      ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      suffixIcon: _search.isEmpty
-          ? null
-          : IconButton(
-              tooltip: 'Effacer',
-              onPressed: () {
-                _searchController.clear();
-                setState(() => _search = '');
-              },
-              icon: const TvChapIcon(TvChapIcons.close, color: _navy, size: 19),
-            ),
-      filled: true,
-      fillColor: const Color(0xFFEEF1F7),
-      hintStyle: const TextStyle(color: _muted, fontSize: 14),
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: _blue, width: 1.2),
+        ),
       ),
     ),
   );
 
-  Widget _eventBanner(Channel channel) => Container(
-    height: 184,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      gradient: const LinearGradient(
-        colors: [Color(0xFF102A55), Color(0xFF244C89), Color(0xFF183D77)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x1D102A55),
-          blurRadius: 14,
-          offset: Offset(0, 7),
+  Widget _buildGlobalSearchOverlay() => ColoredBox(
+    color: Colors.white,
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: SizedBox(
+            height: 52,
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              autofocus: false,
+              onChanged: (value) => setState(() => _search = value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Rechercher une émission, une vidéo…',
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 11),
+                  child: TvChapIcon(
+                    TvChapIcons.search,
+                    color: _muted,
+                    size: 20,
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 43,
+                  minHeight: 44,
+                ),
+                suffixIcon: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Material(
+                    color: const Color(0xFFD8DBE4),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Fermer la recherche',
+                      onPressed: _closeGlobalSearch,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      icon: const TvChapIcon(
+                        TvChapIcons.close,
+                        color: _navy,
+                        size: 15,
+                      ),
+                    ),
+                  ),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF0F2F7),
+                hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(color: _line),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _search.isEmpty
+              ? const SizedBox.expand()
+              : _globalSearchResults.isEmpty
+              ? const Center(
+                  child: Text(
+                    'Aucun résultat trouvé.',
+                    style: TextStyle(color: _muted, fontSize: 14),
+                  ),
+                )
+              : ListView.separated(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _globalSearchResults.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: _line),
+                  itemBuilder: (context, index) =>
+                      _channelTile(_globalSearchResults[index], compact: true),
+                ),
         ),
       ],
     ),
-    child: Stack(
+  );
+
+  Widget _buildCountrySelectionOverlay() => ColoredBox(
+    color: Colors.white,
+    child: Column(
       children: [
-        Positioned(
-          right: -20,
-          bottom: -24,
-          child: TvChapIcon(
-            TvChapIcons.liveTv,
-            size: 178,
-            color: Colors.white.withValues(alpha: .12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: SizedBox(
+            height: 52,
+            child: TextField(
+              controller: _countrySearchController,
+              focusNode: _countrySearchFocusNode,
+              autofocus: false,
+              onChanged: (value) => setState(() => _countrySearch = value),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Rechercher un pays…',
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 11),
+                  child: TvChapIcon(
+                    TvChapIcons.globe,
+                    color: _muted,
+                    size: 20,
+                  ),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 43,
+                  minHeight: 44,
+                ),
+                suffixIcon: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Material(
+                    color: const Color(0xFFD8DBE4),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Fermer la sélection du pays',
+                      onPressed: _closeCountrySelection,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      icon: const TvChapIcon(
+                        TvChapIcons.close,
+                        color: _navy,
+                        size: 15,
+                      ),
+                    ),
+                  ),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF0F2F7),
+                hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(color: _line),
+                ),
+              ),
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 15, 18, 15),
+        Expanded(
+          child: _filteredCountryOptions.isEmpty
+              ? Center(
+                  child: Text(
+                    _countries.isEmpty
+                        ? 'Aucun pays actif pour le moment.'
+                        : 'Aucun pays trouvé.',
+                    style: const TextStyle(color: _muted, fontSize: 14),
+                  ),
+                )
+              : ListView.separated(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _filteredCountryOptions.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: _line),
+                  itemBuilder: (context, index) {
+                    final country = _filteredCountryOptions[index];
+                    final selected = country.code == _countryCode;
+                    return InkWell(
+                      onTap: () => _selectCountry(country),
+                      child: SizedBox(
+                        height: 58,
+                        child: Row(
+                          children: [
+                            _countryFlag(country, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                country.name,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (selected)
+                              const Icon(
+                                Icons.check,
+                                color: _blue,
+                                size: 18,
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _emptyEventBanner() => Container(
+    height: 218,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(13),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            color: const Color(0xFFDDF2FB),
+            alignment: Alignment.center,
+            child: const TvChapIcon(TvChapIcons.liveTv, color: _blue, size: 58),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(1, 7, 1, 5),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE92D35),
-                  borderRadius: BorderRadius.circular(7),
-                ),
-                child: const Text(
-                  'EN DIRECT',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const Spacer(),
               Text(
-                channel.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 23,
+                'Les directs TVChap',
+                style: TextStyle(
+                  color: _navy,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 3),
+              SizedBox(height: 2),
               Text(
-                channel.description?.trim().isNotEmpty == true
-                    ? channel.description!
-                    : 'Suivez vos chaînes préférées en direct sur TVChap',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 34,
-                child: FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _navy,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 13),
-                  ),
-                  onPressed: () => _showChannelDetails(channel),
-                  icon: const TvChapIcon(
-                    TvChapIcons.playFilled,
-                    color: _navy,
-                    size: 16,
-                  ),
-                  label: const Text(
-                    'Voir maintenant',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
+                'Les chaînes en direct apparaîtront ici.',
+                style: TextStyle(color: _muted, fontSize: 10),
               ),
             ],
           ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _homeHeroCarousel(List<Channel> channels) {
-    final selectedIndex = _heroPage % channels.length;
-    return Column(
-      children: [
-        GestureDetector(
-          onHorizontalDragEnd: channels.length < 2
-              ? null
-              : (details) {
-                  final velocity = details.primaryVelocity ?? 0;
-                  if (velocity.abs() < 80) return;
-                  setState(() {
-                    _heroPage = selectedIndex + (velocity < 0 ? 1 : -1);
-                    if (_heroPage < 0) _heroPage = channels.length - 1;
-                    if (_heroPage >= channels.length) _heroPage = 0;
-                  });
-                },
-          child: SizedBox(
-            height: 184,
-            width: double.infinity,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 450),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              child: KeyedSubtree(
-                key: ValueKey(selectedIndex),
-                child: _eventBanner(channels[selectedIndex]),
-              ),
-            ),
-          ),
-        ),
-        if (channels.length > 1) ...[
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(channels.length, (index) {
-              final selected = selectedIndex == index;
-              return GestureDetector(
-                onTap: () => setState(() => _heroPage = index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  width: selected ? 17 : 7,
-                  height: 7,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: selected ? _blue : const Color(0xFFD5D9E3),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _emptyEventBanner() => Container(
-    height: 184,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      gradient: const LinearGradient(
-        colors: [Color(0xFF102A55), Color(0xFF244C89), Color(0xFF183D77)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        const Row(
-          children: [
-            TvChapIcon(TvChapIcons.liveDot, color: Color(0xFFFF5252), size: 11),
-            SizedBox(width: 7),
-            Text(
-              'EN DIRECT',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const TvChapIcon(TvChapIcons.liveTv, color: Colors.white30, size: 35),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Les directs TVChap',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Les événements apparaîtront lorsque les chaînes seront configurées dans le catalogue.',
-              maxLines: 2,
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-          ],
         ),
       ],
     ),
@@ -801,13 +917,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _smallChannelCard(Channel channel, {required bool showStatus}) =>
       InkWell(
         onTap: () => _showChannelDetails(channel),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(13),
         child: Container(
           width: 88,
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(color: _line),
           ),
           child: showStatus
@@ -819,7 +935,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         size: 42,
                         width: 72,
                         height: 42,
-                        radius: 0,
+                        radius: 13,
                       ),
                     ),
                     Container(
@@ -828,7 +944,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       decoration: BoxDecoration(
                         color: const Color(0xFFD8F5DF),
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(13),
                       ),
                       child: const Text(
                         'Gratuite',
@@ -847,7 +963,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     size: 42,
                     width: 72,
                     height: 42,
-                    radius: 0,
+                    radius: 13,
                   ),
                 ),
         ),
@@ -870,13 +986,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
           final category = categories[index];
           return InkWell(
             onTap: () => _openChannels(category: category.slug),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             child: Container(
               width: 98,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: _line),
               ),
               child: Column(
@@ -949,19 +1065,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final channels = _searchedChannels;
     return Column(
       children: [
-        _mainTabHeader('Chaînes Populaires'),
+        _mainTabHeader('Chaînes Populaires', showSearch: true),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _loadCatalog(loadCountries: true),
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: _searchBox(home: false),
-                  ),
-                ),
                 SliverToBoxAdapter(child: _filterRail()),
                 if (_error != null)
                   SliverToBoxAdapter(
@@ -1026,7 +1136,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               backgroundColor: const Color(0xFFEEF1F7),
               side: BorderSide(color: selected ? _blue : Colors.transparent),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(13),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             ),
@@ -1043,7 +1153,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         .toList(growable: false);
     return Column(
       children: [
-        _mainTabHeader('Recommandations'),
+        _mainTabHeader('Recommandations', showSearch: true),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _loadCatalog(loadCountries: true),
@@ -1096,10 +1206,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     String? actionLabel,
     VoidCallback? onAction,
     bool showSearch = false,
-    bool showProfile = false,
   }) => Column(
     children: [
-      _mainTabHeader(title, showSearch: showSearch, showProfile: showProfile),
+      _mainTabHeader(title, showSearch: showSearch),
       Expanded(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
@@ -1108,7 +1217,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: _line),
               ),
               child: Column(
@@ -1157,12 +1266,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
         actionLabel: 'Découvrir les chaînes',
         onAction: () => setState(() => _selectedTab = 1),
         showSearch: true,
-        showProfile: true,
       );
     }
     return Column(
       children: [
-        _mainTabHeader('Favoris', showSearch: true, showProfile: true),
+        _mainTabHeader('Favoris', showSearch: true),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
@@ -1180,11 +1288,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _recommendationHero(Channel channel) => InkWell(
     onTap: () => _showChannelDetails(channel),
-    borderRadius: BorderRadius.circular(18),
+    borderRadius: BorderRadius.circular(13),
     child: Container(
       height: 228,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(13),
         gradient: const LinearGradient(
           colors: [Color(0xFF102A55), Color(0xFF244C89)],
           begin: Alignment.topLeft,
@@ -1203,7 +1311,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           Positioned(
             right: 14,
             top: 25,
-            child: _channelLogo(channel, size: 112, radius: 22),
+            child: _channelLogo(channel, size: 112, radius: 13),
           ),
           Padding(
             padding: const EdgeInsets.all(17),
@@ -1217,7 +1325,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE92D35),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: const Text(
                     'EN DIRECT',
@@ -1301,12 +1409,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
         );
         return InkWell(
           onTap: () => _showCategoryRecommendations(category),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
               border: Border.all(color: _line),
             ),
             child: Column(
@@ -1320,7 +1428,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       size: 42,
                       width: 52,
                       height: 42,
-                      radius: 0,
+                      radius: 13,
                     ),
                   )
                 else
@@ -1386,7 +1494,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     size: 42,
                     width: 76,
                     height: 42,
-                    radius: 0,
+                    radius: 13,
                   ),
                 ),
                 Text(
@@ -1416,7 +1524,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               size: 42,
               width: 72,
               height: 42,
-              radius: 0,
+              radius: 13,
             ),
           ),
           const SizedBox(width: 12),
@@ -1470,7 +1578,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
     decoration: BoxDecoration(
       color: isFree ? const Color(0xFFD7F4DD) : const Color(0xFFDCE8FF),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Text(
       isFree ? 'Gratuite' : 'Payante',
@@ -1487,7 +1595,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     required double size,
     double? width,
     double? height,
-    double radius = 11,
+    double radius = 13,
   }) {
     final url = channel.logoUrl?.trim();
     final mediaUrl = url == null || url.isEmpty
@@ -1529,7 +1637,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       return Text(_flag(country.code), style: TextStyle(fontSize: size));
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: BorderRadius.circular(13),
       child: Image.network(
         _api.resolveMediaUrl(url),
         width: size + 5,
@@ -1625,7 +1733,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(color: _line),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1716,6 +1824,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   });
 
   void _showChannelDetails(Channel channel) {
+    if (_searchOverlayVisible) _closeGlobalSearch();
     final similarChannels = _channels
         .where(
           (candidate) =>
@@ -1878,7 +1987,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1890,7 +1999,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     height: 4,
                     decoration: BoxDecoration(
                       color: _line,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                   ),
                 ),
@@ -2149,14 +2258,14 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                           final similar = widget.similarChannels[index];
                           return InkWell(
                             onTap: () => widget.onOpenChannel(similar),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(13),
                             child: Container(
                               width: 88,
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 border: Border.all(color: _line),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(13),
                               ),
                               child: Column(
                                 children: [
@@ -2173,7 +2282,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                                       color: similar.isFree
                                           ? const Color(0xFFD8F5DF)
                                           : const Color(0xFFDCE8FF),
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(13),
                                     ),
                                     child: Text(
                                       similar.isFree ? 'Gratuite' : 'Payante',
@@ -2209,7 +2318,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     backgroundColor: _blue,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                   ),
                   icon: TvChapIcon(
@@ -2273,7 +2382,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
               color: widget.channel.isFree
                   ? const Color(0xFFD8F5DF)
                   : const Color(0xFFDCE8FF),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(13),
             ),
             child: Text(
               widget.channel.isFree ? 'Gratuite' : 'Payante',
@@ -2354,10 +2463,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
       Expanded(
         child: Material(
           color: _page,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(13),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(13),
             child: Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -2389,7 +2498,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
     decoration: BoxDecoration(
       color: const Color(0xFFE9ECF4),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Text(
       label,

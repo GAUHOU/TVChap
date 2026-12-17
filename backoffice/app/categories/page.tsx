@@ -84,15 +84,15 @@ export default function CategoriesPage() {
     {error && <div className="notice error-notice">{error}</div>}
     {adding && <Modal label="Ajouter une catégorie" onClose={() => setAdding(false)}><section className="card create-card">
       <div className="create-heading"><div><span className="eyebrow muted">NOUVELLE ENTRÉE</span><h2>Ajouter une catégorie</h2></div><button className="close-button" type="button" aria-label="Fermer" onClick={() => setAdding(false)}><XIcon size={18} /></button></div>
-      <form className="create-form" onSubmit={createCategory}>
+      <form id="category-create-form" className="create-form" onSubmit={createCategory}>
         <label>Nom de la catégorie<input autoFocus required minLength={2} maxLength={100} value={name} onChange={(event) => updateName(event.target.value)} placeholder="Ex. Actualités" /></label>
         <label>Identifiant URL<input required minLength={2} maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="actualites" /></label>
         <label>Description<textarea maxLength={2000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Description facultative" /></label>
         <label>URL de l’icône<input type="url" maxLength={500} value={iconUrl} onChange={(event) => setIconUrl(event.target.value)} placeholder="https://… (facultatif)" /></label>
         <label>Ordre d’affichage<input type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} /></label>
         <label className="checkbox-label"><input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} /> Catégorie active</label>
-        <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button className="primary-button" disabled={saving}>{saving ? "Enregistrement…" : "Créer la catégorie"}</button></div>
       </form>
+      <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button form="category-create-form" type="submit" className="primary-button" disabled={saving}>{saving ? "Enregistrement…" : "Créer la catégorie"}</button></div>
     </section></Modal>}
     <section className="card full-table-card">
       <div className="list-toolbar"><div><h2>Toutes les catégories</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher une catégorie" placeholder="Rechercher…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>

@@ -22,7 +22,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _api = ApiClient();
   bool _obscurePassword = true;
-  bool _rememberMe = true;
   bool _submitting = false;
 
   @override
@@ -55,10 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 },
               )
               as Map<String, dynamic>;
-      final sessionSaved = await AuthState.instance.storeTokens(
-        response,
-        rememberMe: _rememberMe,
-      );
+      final sessionSaved = await AuthState.instance.storeTokens(response);
       final account = response['user'] as Map<String, dynamic>?;
       final phoneNumber = account?['phone_number'] as String?;
       if (!mounted) return;
@@ -186,15 +182,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             SizedBox(
                               width: 26,
                               child: Checkbox(
-                                value: _rememberMe,
-                                onChanged: (value) => setState(
-                                  () => _rememberMe = value ?? false,
-                                ),
+                                value: true,
+                                onChanged: null,
                                 activeColor: authBlue,
                                 checkColor: Colors.white,
                                 side: const BorderSide(color: authBorder),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
                                 visualDensity: VisualDensity.compact,
                               ),
@@ -202,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 5),
                             const Expanded(
                               child: Text(
-                                'Se souvenir de moi',
+                                'Rester connecté sur cet appareil',
                                 style: TextStyle(color: authNavy, fontSize: 12),
                               ),
                             ),

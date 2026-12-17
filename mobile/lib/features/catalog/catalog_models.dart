@@ -49,6 +49,8 @@ class Channel {
     required this.categories,
     required this.isFree,
     this.logoUrl,
+    this.bannerUrls = const [],
+    this.bannerDescriptions = const [],
     this.description,
   });
 
@@ -59,6 +61,8 @@ class Channel {
   final List<Category> categories;
   final bool isFree;
   final String? logoUrl;
+  final List<String> bannerUrls;
+  final List<String> bannerDescriptions;
   final String? description;
 
   factory Channel.fromJson(Map<String, dynamic> json) => Channel(
@@ -71,6 +75,13 @@ class Channel {
         .toList(growable: false),
     isFree: json['is_free'] as bool? ?? false,
     logoUrl: json['logo_url'] as String?,
+    bannerUrls: (json['banner_urls'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .toList(growable: false),
+    bannerDescriptions:
+        (json['banner_descriptions'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList(growable: false),
     description: json['description'] as String?,
   );
 }

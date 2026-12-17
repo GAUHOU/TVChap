@@ -26,10 +26,16 @@ enum _ProfilePage {
 }
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.api, required this.onOpenTab});
+  const ProfileScreen({
+    super.key,
+    required this.api,
+    required this.onOpenTab,
+    required this.onOpenSearch,
+  });
 
   final ApiClient api;
   final ValueChanged<int> onOpenTab;
+  final VoidCallback onOpenSearch;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -305,6 +311,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildHome() => Column(
     children: [
       TvChapHeader(
+        onSearch: widget.onOpenSearch,
         onNotifications: () =>
             setState(() => _page = _ProfilePage.notifications),
       ),
@@ -398,7 +405,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       backgroundColor: const Color(0xFFE8EDF8),
                       side: BorderSide.none,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(13),
                       ),
                       textStyle: const TextStyle(fontWeight: FontWeight.w800),
                     ),
@@ -419,12 +426,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final phone = user['phone_number'] as String? ?? 'Téléphone non renseigné';
     return InkWell(
       onTap: () => _open(_ProfilePage.edit),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: _profilePale,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
@@ -515,7 +522,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final active = subscription != null;
     return InkWell(
       onTap: () => _open(_ProfilePage.subscriptions),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
         height: 78,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -525,7 +532,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
@@ -597,7 +604,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: active
                       ? const Color(0xFFD8F5DF)
                       : const Color(0xFFE8EBF2),
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: Text(
                   active ? 'Actif' : 'Inactif',
@@ -624,7 +631,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _menuCard(List<_MenuItem> items) => Container(
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
     child: Column(
@@ -643,7 +650,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _menuRow(_MenuItem item) => InkWell(
     onTap: item.action,
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(13),
     child: SizedBox(
       height: 45,
       child: Padding(
@@ -842,14 +849,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     return InkWell(
       onTap: () => setState(() => _editingProfileField = 'country'),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(color: _profileLine),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
@@ -891,14 +898,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     return InkWell(
       onTap: () => setState(() => _editingProfileField = 'language'),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(color: _profileLine),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
@@ -943,15 +950,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBorder, width: 1.1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBorder, width: 1.1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBlue, width: 1.4),
         ),
       );
@@ -971,7 +978,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: _profilePale,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(13),
             ),
             child: Column(
               children: [
@@ -1074,7 +1081,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.all(17),
     decoration: BoxDecoration(
       color: _profilePale,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Column(
       children: [
@@ -1186,7 +1193,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: _profileLine),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         children: [
@@ -1247,7 +1254,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: _profileLine),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         children: [
@@ -1357,7 +1364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: read ? Colors.white : const Color(0xFFEAF0FC),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(color: _profileLine),
         ),
         child: Row(
@@ -1432,7 +1439,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
     child: Row(
@@ -1528,7 +1535,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
     decoration: BoxDecoration(
       color: positive ? const Color(0xFFD8F5DF) : const Color(0xFFE8EBF2),
-      borderRadius: BorderRadius.circular(7),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Text(
       label,
@@ -1545,7 +1552,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(color: _profileLine),
         ),
         child: Row(
@@ -1586,7 +1593,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
     child: Row(

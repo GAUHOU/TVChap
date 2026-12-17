@@ -8,16 +8,16 @@ const _headerNavy = Color(0xFF102A55);
 class TvChapHeader extends StatelessWidget {
   const TvChapHeader({
     this.title,
+    this.center,
     required this.onNotifications,
     this.onSearch,
-    this.onProfile,
     super.key,
   });
 
   final String? title;
+  final Widget? center;
   final VoidCallback onNotifications;
   final VoidCallback? onSearch;
-  final VoidCallback? onProfile;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -31,8 +31,7 @@ class TvChapHeader extends StatelessWidget {
               .clamp(88.0, 106.0)
               .toDouble();
           final actionsWidth =
-              40.0 *
-              (1 + (onSearch == null ? 0 : 1) + (onProfile == null ? 0 : 1));
+              40.0 * (1 + (onSearch == null ? 0 : 1));
           final titleReservation = sideReservation > actionsWidth + 6
               ? sideReservation
               : actionsWidth + 6;
@@ -66,12 +65,6 @@ class TvChapHeader extends StatelessWidget {
                         icon: TvChapIcons.search,
                         onPressed: onSearch!,
                       ),
-                    if (onProfile != null)
-                      _HeaderAction(
-                        tooltip: 'Profil',
-                        icon: TvChapIcons.user,
-                        onPressed: onProfile!,
-                      ),
                     _HeaderAction(
                       tooltip: 'Notifications',
                       icon: TvChapIcons.bell,
@@ -80,7 +73,18 @@ class TvChapHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (title != null)
+              if (center != null)
+                Positioned(
+                  left: logoWidth + 2,
+                  right: actionsWidth + 2,
+                  top: 0,
+                  bottom: 0,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: center,
+                  ),
+                )
+              else if (title != null)
                 Positioned(
                   left: titleReservation,
                   right: titleReservation,

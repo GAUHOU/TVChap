@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { saveSession } from "./lib/api";
+import { saveAdminUser, saveSession } from "./lib/api";
 import { ArrowRightIcon } from "./ui/Icons";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
@@ -25,7 +25,7 @@ export default function LoginPage() {
       if (!response.ok) throw new Error(response.status === 401 ? "Identifiants incorrects." : payload.detail ?? "Connexion impossible.");
       if (!["admin", "superadmin"].includes(payload.user?.role?.toLowerCase())) throw new Error("Ce compte ne possède pas les droits d’administration.");
       saveSession(payload.access_token, payload.refresh_token);
-      sessionStorage.setItem("tvchap_admin_user", JSON.stringify(payload.user));
+      saveAdminUser(payload.user);
       router.push("/dashboard");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Connexion impossible.");

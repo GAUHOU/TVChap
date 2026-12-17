@@ -12,8 +12,11 @@ from app.core.config import settings
 from app.core.object_storage import (
     MAX_CHANNEL_LOGO_BYTES,
     InvalidLogoImage,
+    delete_channel_banner,
     delete_channel_logo,
+    put_channel_banner,
     put_channel_logo,
+    read_channel_banner,
     read_channel_logo,
     normalize_channel_logo,
 )
@@ -22,12 +25,20 @@ from app.models.identity import User
 router = APIRouter(tags=["media"])
 AdminDep = Annotated[User, Depends(require_admin)]
 LOGO_NAME_PATTERN = re.compile(r"^[a-f0-9]{32}\.(?:png|jpg|webp)$")
+BANNER_NAME_PATTERN = LOGO_NAME_PATTERN
 
 
 class ChannelLogoRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     logo_url: str
+    object_key: str
+
+
+class ChannelBannerRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    banner_url: str
     object_key: str
 
 
@@ -60,6 +71,72 @@ async def upload_channel_logo(_: AdminDep, file: UploadFile = File(...)) -> Chan
     return ChannelLogoRead(
         logo_url=f"{settings.public_api_url.rstrip('/')}/media/channel-logos/{object_key}",
         object_key=object_key,
+    )
+
+
+@router.post(
+    "/admin/catalog/channel-banners",
+    response_model=ChannelBannerRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_channel_banner(_: AdminDep, file: UploadFile = File(...)) -> ChannelBannerRead:
+    contents = bytearray()
+    try:
+        while chunk := await file.read(64 * 1024):
+            contents.extend(chunk)
+            if len(contents) > MAX_CHANNEL_LOGO_BYTES:
+                raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="La bannière doit faire 10 Mo maximum.")
+    finally:
+        await file.close()
+    if not contents:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Sélectionnez une image non vide.")
+
+    try:
+        normalized, extension, content_type = await run_in_threadpool(normalize_channel_logo, bytes(contents))
+        object_name = await run_in_threadpool(put_channel_banner, normalized, extension, content_type)
+    except InvalidLogoImage as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
+    except (S3Error, OSError, ValueError) as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Le stockage MinIO est indisponible.") from error
+
+    object_key = object_name.rsplit("/", 1)[-1]
+    return ChannelBannerRead(
+        banner_url=f"{settings.public_api_url.rstrip('/')}/media/channel-banners/{object_key}",
+        object_key=object_key,
+    )
+
+
+@router.delete("/admin/catalog/channel-banners/{object_key}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_uploaded_channel_banner(object_key: str, _: AdminDep) -> Response:
+    if not BANNER_NAME_PATTERN.fullmatch(object_key):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bannière introuvable")
+    try:
+        await run_in_threadpool(delete_channel_banner, f"channel-banners/{object_key}")
+    except S3Error as error:
+        if error.code in {"NoSuchKey", "NoSuchBucket"}:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bannière introuvable") from error
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Le stockage MinIO est indisponible.") from error
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Le stockage MinIO est indisponible.") from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/media/channel-banners/{object_key}")
+async def get_channel_banner(object_key: str) -> Response:
+    if not BANNER_NAME_PATTERN.fullmatch(object_key):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bannière introuvable")
+    try:
+        contents, content_type = await run_in_threadpool(read_channel_banner, f"channel-banners/{object_key}")
+    except S3Error as error:
+        if error.code in {"NoSuchKey", "NoSuchBucket"}:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bannière introuvable") from error
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Le stockage MinIO est indisponible.") from error
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Le stockage MinIO est indisponible.") from error
+    return Response(
+        content=contents,
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
     )
 
 

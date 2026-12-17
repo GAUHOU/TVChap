@@ -1,7 +1,7 @@
 from uuid import UUID
 from typing import Literal
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CountryCreate(BaseModel):
@@ -32,11 +32,28 @@ class ChannelCreate(BaseModel):
     slug: str = Field(min_length=2, max_length=180, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     description: str | None = None
     logo_url: str | None = Field(default=None, max_length=500)
+    banner_urls: list[str] = Field(min_length=2, max_length=3)
+    banner_descriptions: list[str] = Field(default_factory=list, max_length=3)
     stream_url: AnyHttpUrl
     stream_protocol: Literal["hls", "dash"] = "hls"
     category_ids: list[UUID] = Field(default_factory=list)
     is_free: bool = False
     is_active: bool = False
+
+    @field_validator("banner_descriptions")
+    @classmethod
+    def limit_banner_description_length(cls, value: list[str]) -> list[str]:
+        if any(len(description) > 2000 for description in value):
+            raise ValueError("La description d’une bannière ne peut pas dépasser 2 000 caractères.")
+        return [description.strip() for description in value]
+
+    @model_validator(mode="after")
+    def align_banner_descriptions(self):
+        if not self.banner_descriptions:
+            self.banner_descriptions = [""] * len(self.banner_urls)
+        elif len(self.banner_descriptions) != len(self.banner_urls):
+            raise ValueError("Chaque bannière doit avoir une description correspondante.")
+        return self
 
 
 class ChannelPatch(BaseModel):
@@ -45,10 +62,21 @@ class ChannelPatch(BaseModel):
     slug: str | None = Field(default=None, min_length=2, max_length=180, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     description: str | None = None
     logo_url: str | None = Field(default=None, max_length=500)
+    banner_urls: list[str] | None = Field(default=None, min_length=2, max_length=3)
+    banner_descriptions: list[str] | None = Field(default=None, max_length=3)
     stream_url: AnyHttpUrl | None = None
     stream_protocol: Literal["hls", "dash"] | None = None
     category_ids: list[UUID] | None = None
     is_free: bool | None = None
+
+    @field_validator("banner_descriptions")
+    @classmethod
+    def limit_banner_description_length(
+        cls, value: list[str] | None
+    ) -> list[str] | None:
+        if value is not None and any(len(description) > 2000 for description in value):
+            raise ValueError("La description d’une bannière ne peut pas dépasser 2 000 caractères.")
+        return [description.strip() for description in value] if value is not None else None
 
 
 class CountryRead(BaseModel):
@@ -90,6 +118,8 @@ class ChannelRead(BaseModel):
     slug: str
     description: str | None
     logo_url: str | None
+    banner_urls: list[str]
+    banner_descriptions: list[str]
     is_free: bool
     is_active: bool
     country: CountryRead

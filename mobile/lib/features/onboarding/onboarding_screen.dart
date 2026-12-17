@@ -125,7 +125,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: const StadiumBorder(),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
                           textStyle: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,

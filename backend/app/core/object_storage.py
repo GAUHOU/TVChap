@@ -86,6 +86,14 @@ def minio_client() -> Minio:
 
 
 def put_channel_logo(data: bytes, extension: str, content_type: str) -> str:
+    return put_channel_banner_object("channel-logos", data, extension, content_type)
+
+
+def put_channel_banner(data: bytes, extension: str, content_type: str) -> str:
+    return put_channel_banner_object("channel-banners", data, extension, content_type)
+
+
+def put_channel_banner_object(folder: str, data: bytes, extension: str, content_type: str) -> str:
     client = minio_client()
     bucket = settings.minio_bucket
     if not client.bucket_exists(bucket):
@@ -95,7 +103,7 @@ def put_channel_logo(data: bytes, extension: str, content_type: str) -> str:
             # Another API worker may have created the bucket at the same time.
             if error.code != "BucketAlreadyOwnedByYou":
                 raise
-    object_name = f"channel-logos/{uuid4().hex}.{extension}"
+    object_name = f"{folder}/{uuid4().hex}.{extension}"
     client.put_object(
         bucket,
         object_name,
@@ -111,7 +119,19 @@ def delete_channel_logo(object_name: str) -> None:
     minio_client().remove_object(settings.minio_bucket, object_name)
 
 
+def delete_channel_banner(object_name: str) -> None:
+    minio_client().remove_object(settings.minio_bucket, object_name)
+
+
 def read_channel_logo(object_name: str) -> tuple[bytes, str]:
+    return read_channel_banner_object(object_name)
+
+
+def read_channel_banner(object_name: str) -> tuple[bytes, str]:
+    return read_channel_banner_object(object_name)
+
+
+def read_channel_banner_object(object_name: str) -> tuple[bytes, str]:
     response = minio_client().get_object(settings.minio_bucket, object_name)
     try:
         data = response.read(MAX_CHANNEL_LOGO_BYTES + 1)

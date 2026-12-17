@@ -210,11 +210,28 @@ async def update_channel(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
 
     changes = payload.model_dump(exclude_unset=True)
-    non_nullable_fields = {"country_id", "name", "slug", "is_free", "stream_protocol", "stream_url", "category_ids"}
+    non_nullable_fields = {"country_id", "name", "slug", "is_free", "stream_protocol", "stream_url", "category_ids", "banner_urls", "banner_descriptions"}
     if any(field in changes and changes[field] is None for field in non_nullable_fields):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Un champ obligatoire ne peut pas être vide.")
     if not changes:
         return await admin_channel_read(session, channel.id)
+
+    if "banner_urls" in changes:
+        banner_urls = changes["banner_urls"]
+        descriptions = changes.get("banner_descriptions")
+        if descriptions is None:
+            existing = channel.banner_descriptions or []
+            changes["banner_descriptions"] = (existing + [""] * len(banner_urls))[:len(banner_urls)]
+        elif len(descriptions) != len(banner_urls):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Chaque bannière doit avoir une description correspondante.",
+            )
+    elif "banner_descriptions" in changes and len(changes["banner_descriptions"]) != len(channel.banner_urls or []):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Chaque bannière doit avoir une description correspondante.",
+        )
 
     target_country_id = changes.get("country_id", channel.country_id)
     target_country = channel.country

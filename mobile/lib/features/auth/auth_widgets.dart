@@ -172,23 +172,23 @@ class AuthField extends StatelessWidget {
         fillColor: const Color(0x12FFFFFF),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBorder, width: 1.1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBlue, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBorder, width: 1.1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: authBlue, width: 1.4),
         ),
       ),
@@ -219,7 +219,7 @@ class AuthPrimaryButton extends StatelessWidget {
         gradient: const LinearGradient(
           colors: [Color(0xFF183D77), Color(0xFF102B56)],
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: ElevatedButton(
         onPressed: onPressed,
@@ -227,7 +227,9 @@ class AuthPrimaryButton extends StatelessWidget {
           foregroundColor: Colors.white,
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
         ),
         child: loading
             ? const SizedBox.square(

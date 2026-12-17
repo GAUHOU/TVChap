@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_client.dart';
@@ -6,42 +8,43 @@ class AuthState {
   AuthState._();
 
   static final AuthState instance = AuthState._();
-  static const _storage = FlutterSecureStorage();
+  static const _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false, migrateOnAlgorithmChange: true),
+  );
   static const _accessKey = 'tvchap.access_token';
   static const _refreshKey = 'tvchap.refresh_token';
+  static const _authenticatedBeforeKey = 'tvchap.authenticated_before';
 
   String? accessToken;
   String? refreshToken;
   Map<String, dynamic>? currentUser;
+  bool hasAuthenticatedBefore = false;
+  bool sessionStorageUnavailable = false;
 
-  Future<bool> storeTokens(
-    Map<String, dynamic> response, {
-    bool rememberMe = true,
-  }) async {
+  Future<bool> storeTokens(Map<String, dynamic> response) async {
     accessToken = response['access_token'] as String?;
     refreshToken = response['refresh_token'] as String?;
     currentUser = response['user'] is Map
         ? Map<String, dynamic>.from(response['user'] as Map)
         : currentUser;
+    hasAuthenticatedBefore = true;
+    sessionStorageUnavailable = false;
 
-    if (!rememberMe) {
-      try {
-        await _storage.delete(key: _accessKey);
-        await _storage.delete(key: _refreshKey);
-      } on Object {
-        // Keep this login usable even if secure storage is unavailable.
-      }
-      return true;
-    }
     try {
+      await _storage.write(key: _authenticatedBeforeKey, value: 'true');
       if (refreshToken != null) {
         await _storage.write(key: _refreshKey, value: refreshToken);
+      } else {
+        await _storage.delete(key: _refreshKey);
       }
       if (accessToken != null) {
         await _storage.write(key: _accessKey, value: accessToken);
+      } else {
+        await _storage.delete(key: _accessKey);
       }
       return accessToken != null && refreshToken != null;
     } on Object {
+      sessionStorageUnavailable = true;
       return false;
     }
   }
@@ -50,11 +53,19 @@ class AuthState {
     try {
       accessToken = await _storage.read(key: _accessKey);
       refreshToken = await _storage.read(key: _refreshKey);
+      hasAuthenticatedBefore =
+          await _storage.read(key: _authenticatedBeforeKey) == 'true';
+      if (accessToken != null || refreshToken != null) {
+        hasAuthenticatedBefore = true;
+        await _storage.write(key: _authenticatedBeforeKey, value: 'true');
+      }
     } on Object {
+      sessionStorageUnavailable = true;
       return false;
     }
+    if (_accessTokenIsValid(accessToken)) return true;
     if (refreshToken == null || refreshToken!.isEmpty) {
-      return accessToken != null && accessToken!.isNotEmpty;
+      return false;
     }
 
     final api = ApiClient();
@@ -77,11 +88,29 @@ class AuthState {
       }
       return accessToken != null && accessToken!.isNotEmpty;
     } on Object {
-      if (accessToken != null) return true;
-      await clearTokens();
-      return false;
+      // Storage survives transient DNS, socket, TLS, or plugin failures. Keep
+      // the refresh token so the next app start can retry the refresh.
+      return accessToken != null && accessToken!.isNotEmpty;
     } finally {
       api.close();
+    }
+  }
+
+  bool _accessTokenIsValid(String? token) {
+    if (token == null || token.isEmpty) return false;
+    final parts = token.split('.');
+    if (parts.length != 3) return false;
+    try {
+      final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      if (claims is! Map<String, dynamic>) return false;
+      final expiry = claims['exp'];
+      if (expiry is! num) return false;
+      final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return expiry > nowSeconds + 30;
+    } on Object {
+      return false;
     }
   }
 

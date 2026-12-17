@@ -1,10 +1,13 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
 let redirectingForAuthentication = false;
+let refreshInFlight: Promise<"refreshed" | "expired" | "unavailable"> | null = null;
 
 export type AdminUser = { id: string; email: string; display_name: string | null; role: string };
 export type UserAccount = AdminUser & { phone_number: string | null; is_active: boolean; created_at: string };
 export type Channel = {
   id: string; name: string; slug: string; description: string | null; logo_url: string | null;
+  banner_urls: string[];
+  banner_descriptions: string[];
   is_free: boolean; is_active: boolean; stream_url?: string | null; stream_protocol?: "hls" | "dash" | null;
   country: { id: string; name: string; code: string }; categories: { id: string; name: string }[];
 };
@@ -23,28 +26,63 @@ export type AdminNotification = {
 export type AdminRole = { name: string; permissions: { key: string; description: string }[] };
 export type PlaybackSettings = { trial_duration_seconds: number };
 
-export function getTokens() {
+function readStoredValue(key: string) {
   if (typeof window === "undefined") return null;
-  const accessToken = sessionStorage.getItem("tvchap_access_token");
-  const refreshToken = sessionStorage.getItem("tvchap_refresh_token");
-  return accessToken && refreshToken ? { accessToken, refreshToken } : null;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return saved;
+  } catch { /* Fall back to the previous tab-scoped storage. */ }
+  try {
+    const legacy = sessionStorage.getItem(key);
+    if (legacy) {
+      try { localStorage.setItem(key, legacy); } catch { /* Keep the session usable. */ }
+      sessionStorage.removeItem(key);
+    }
+    return legacy;
+  } catch {
+    return null;
+  }
 }
 
 export function saveSession(accessToken: string, refreshToken: string) {
-  sessionStorage.setItem("tvchap_access_token", accessToken);
-  sessionStorage.setItem("tvchap_refresh_token", refreshToken);
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem("tvchap_access_token", accessToken);
+    localStorage.setItem("tvchap_refresh_token", refreshToken);
+  } catch {
+    sessionStorage.setItem("tvchap_access_token", accessToken);
+    sessionStorage.setItem("tvchap_refresh_token", refreshToken);
+  }
+  sessionStorage.removeItem("tvchap_access_token");
+  sessionStorage.removeItem("tvchap_refresh_token");
+}
+
+export function saveAdminUser(user: AdminUser) {
+  if (typeof window === "undefined") return;
+  const value = JSON.stringify(user);
+  try { localStorage.setItem("tvchap_admin_user", value); }
+  catch { sessionStorage.setItem("tvchap_admin_user", value); }
+  sessionStorage.removeItem("tvchap_admin_user");
+}
+
+export function getTokens() {
+  const accessToken = readStoredValue("tvchap_access_token");
+  const refreshToken = readStoredValue("tvchap_refresh_token");
+  return accessToken && refreshToken ? { accessToken, refreshToken } : null;
 }
 
 export function clearSession() {
-  sessionStorage.removeItem("tvchap_access_token");
-  sessionStorage.removeItem("tvchap_refresh_token");
-  sessionStorage.removeItem("tvchap_admin_user");
+  if (typeof window === "undefined") return;
+  for (const key of ["tvchap_access_token", "tvchap_refresh_token", "tvchap_admin_user"]) {
+    try { localStorage.removeItem(key); } catch { /* Ignore storage cleanup errors. */ }
+    try { sessionStorage.removeItem(key); } catch { /* Ignore storage cleanup errors. */ }
+  }
 }
 
 function endAdminSession() {
   if (typeof window === "undefined" || redirectingForAuthentication) return;
   redirectingForAuthentication = true;
-  const refreshToken = sessionStorage.getItem("tvchap_refresh_token");
+  const refreshToken = getTokens()?.refreshToken ?? null;
   clearSession();
   if (refreshToken) {
     void fetch(`${API_URL}/auth/logout`, {
@@ -58,22 +96,66 @@ function endAdminSession() {
 }
 
 export function getSavedUser(): AdminUser | null {
-  const raw = sessionStorage.getItem("tvchap_admin_user");
-  return raw ? JSON.parse(raw) as AdminUser : null;
+  const raw = readStoredValue("tvchap_admin_user");
+  if (!raw) return null;
+  try { return JSON.parse(raw) as AdminUser; }
+  catch { clearSession(); return null; }
+}
+
+function refreshAdminSession(): Promise<"refreshed" | "expired" | "unavailable"> {
+  if (refreshInFlight) return refreshInFlight;
+  const tokens = getTokens();
+  if (!tokens) return Promise.resolve("expired");
+  refreshInFlight = (async () => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: tokens.refreshToken }),
+        cache: "no-store",
+      });
+    } catch {
+      return "unavailable";
+    }
+    if (response.status === 401) {
+      endAdminSession();
+      return "expired";
+    }
+    if (!response.ok) return "unavailable";
+    const payload = await response.json().catch(() => null);
+    if (typeof payload?.access_token !== "string" || typeof payload?.refresh_token !== "string") {
+      return "unavailable";
+    }
+    saveSession(payload.access_token, payload.refresh_token);
+    if (payload.user && typeof payload.user === "object") saveAdminUser(payload.user as AdminUser);
+    return "refreshed";
+  })().finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const tokens = getTokens();
   const bodyIsFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
-  const response = await fetch(`${API_URL}${path}`, {
+  const send = (accessToken?: string) => fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       ...(init.body && !bodyIsFormData ? { "Content-Type": "application/json" } : {}),
-      ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init.headers,
     },
     cache: "no-store",
   });
+  let response = await send(getTokens()?.accessToken);
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    const refreshResult = await refreshAdminSession();
+    if (refreshResult === "refreshed") {
+      response = await send(getTokens()?.accessToken);
+    } else if (refreshResult === "unavailable") {
+      throw new Error("Le serveur d’authentification est temporairement indisponible. Votre session est conservée, réessayez.");
+    } else {
+      throw new Error("Session expirée. Veuillez vous reconnecter.");
+    }
+  }
   if (!response.ok) {
     if (response.status === 401) {
       endAdminSession();

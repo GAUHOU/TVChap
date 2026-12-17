@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, AdminUser, Category, Channel, Country, getSavedUser, getTokens } from "../lib/api";
 import { showActionFeedback } from "../lib/action-feedback";
@@ -31,6 +31,10 @@ export default function ChannelsPage() {
   const [description, setDescription] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState("");
+  const [bannerFiles, setBannerFiles] = useState<(File | null)[]>([null, null, null]);
+  const [bannerPreviews, setBannerPreviews] = useState<string[]>([]);
+  const [bannerDescriptions, setBannerDescriptions] = useState<string[]>(["", "", ""]);
+  const bannerPreviewUrls = useRef<string[]>([]);
   const [streamUrl, setStreamUrl] = useState("");
   const [streamProtocol, setStreamProtocol] = useState<"hls" | "dash" | "">("hls");
   const [countryId, setCountryId] = useState("");
@@ -41,6 +45,15 @@ export default function ChannelsPage() {
   useEffect(() => () => {
     if (logoPreview) URL.revokeObjectURL(logoPreview);
   }, [logoPreview]);
+
+  useEffect(() => () => {
+    bannerPreviewUrls.current.filter((url) => url.startsWith("blob:")).forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  function clearBannerPreviewUrls() {
+    bannerPreviewUrls.current.filter((url) => url.startsWith("blob:")).forEach((url) => URL.revokeObjectURL(url));
+    bannerPreviewUrls.current = [];
+  }
 
   useEffect(() => {
     setUser(getSavedUser());
@@ -61,14 +74,22 @@ export default function ChannelsPage() {
   }, [router]);
 
   function resetForm() {
+    clearBannerPreviewUrls();
     setName(""); setSlug(""); setDescription(""); setLogoFile(null); setLogoPreview(""); setStreamUrl(""); setStreamProtocol("hls");
+    setBannerFiles([null, null, null]); setBannerPreviews([]);
+    setBannerDescriptions(["", "", ""]);
     setCountryId(countries[0]?.id ?? ""); setCategoryIds([]); setIsFree(false); setEditingChannel(null);
   }
 
   function editChannel(channel: Channel) {
+    clearBannerPreviewUrls();
     setError(""); setAdding(false); setEditingChannel(channel);
     setName(channel.name); setSlug(channel.slug); setDescription(channel.description ?? "");
     setLogoFile(null); setLogoPreview(channel.logo_url ?? ""); setStreamUrl(channel.stream_url ?? ""); setStreamProtocol(channel.stream_protocol ?? "");
+    setBannerFiles([null, null, null]);
+    bannerPreviewUrls.current = channel.banner_urls?.slice(0, 3) ?? [];
+    setBannerPreviews(bannerPreviewUrls.current);
+    setBannerDescriptions([...(channel.banner_descriptions ?? []), "", ""].slice(0, 3));
     setCountryId(channel.country.id); setCategoryIds(channel.categories.map((category) => category.id)); setIsFree(channel.is_free);
   }
 
@@ -77,6 +98,16 @@ export default function ChannelsPage() {
     try {
       const path = new URL(logoUrl).pathname;
       if (!path.includes("/api/v1/media/channel-logos/")) return null;
+      const key = decodeURIComponent(path.split("/").pop() ?? "");
+      return /^[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(key) ? key : null;
+    } catch { return null; }
+  }
+
+  function storedBannerKey(bannerUrl: string | null) {
+    if (!bannerUrl) return null;
+    try {
+      const path = new URL(bannerUrl).pathname;
+      if (!path.includes("/api/v1/media/channel-banners/")) return null;
       const key = decodeURIComponent(path.split("/").pop() ?? "");
       return /^[a-f0-9]{32}\.(?:png|jpg|webp)$/.test(key) ? key : null;
     } catch { return null; }
@@ -97,8 +128,16 @@ export default function ChannelsPage() {
       setError(message); showActionFeedback("error", message);
       return;
     }
+    const retainedBannerCount = editingChannel?.banner_urls?.filter(Boolean).length ?? 0;
+    const pendingBannerCount = bannerFiles.filter(Boolean).length;
+    if (Math.min(3, retainedBannerCount + pendingBannerCount) < 2) {
+      const message = "Ajoutez au moins deux bannières à cette chaîne.";
+      setError(message); showActionFeedback("error", message);
+      return;
+    }
     setSaving(true);
     let uploadedLogoKey: string | null = null;
+    const uploadedBannerKeys: string[] = [];
     let logoCleanupWarning = "";
     try {
       let logoUrl: string | null = null;
@@ -110,6 +149,23 @@ export default function ChannelsPage() {
         logoUrl = uploaded.logo_url;
         uploadedLogoKey = uploaded.object_key;
       }
+      const bannerUrls = [...(editingChannel?.banner_urls?.slice(0, 3) ?? [])];
+      const bannerDescriptionsNext = [...bannerDescriptions];
+      for (const [index, file] of bannerFiles.entries()) {
+        if (!file) continue;
+        if (file.size > 10 * 1024 * 1024) throw new Error(`La bannière ${index + 1} doit faire 10 Mo maximum.`);
+        const formData = new FormData();
+        formData.append("file", file);
+        const uploaded = await api<{ banner_url: string; object_key: string }>("/admin/catalog/channel-banners", { method: "POST", body: formData });
+        bannerUrls[index] = uploaded.banner_url;
+        uploadedBannerKeys.push(uploaded.object_key);
+      }
+      const bannerEntries = bannerUrls
+        .map((url, index) => ({ url, description: bannerDescriptionsNext[index]?.trim() ?? "" }))
+        .filter((entry) => Boolean(entry.url))
+        .slice(0, 3);
+      const finalBannerUrls = bannerEntries.map((entry) => entry.url);
+      const finalBannerDescriptions = bannerEntries.map((entry) => entry.description);
       const payload = {
         country_id: countryId,
         name: name.trim(),
@@ -122,11 +178,14 @@ export default function ChannelsPage() {
         const editPayload = {
           ...payload,
           ...(logoUrl ? { logo_url: logoUrl } : {}),
+          banner_urls: finalBannerUrls,
+          banner_descriptions: finalBannerDescriptions,
           ...(streamUrl.trim() ? { stream_url: streamUrl.trim() } : {}),
           ...(streamProtocol ? { stream_protocol: streamProtocol } : {}),
         };
         const updated = await api<Channel>(`/admin/catalog/channels/${editingChannel.id}`, { method: "PATCH", body: JSON.stringify(editPayload) });
         uploadedLogoKey = null;
+        uploadedBannerKeys.length = 0;
         setChannels((current) => current.map((item) => item.id === updated.id ? updated : item).sort((a, b) => a.name.localeCompare(b.name)));
         const previousLogoKey = storedLogoKey(editingChannel.logo_url);
         if (logoFile && previousLogoKey && previousLogoKey !== storedLogoKey(logoUrl)) {
@@ -134,12 +193,20 @@ export default function ChannelsPage() {
             logoCleanupWarning = "La chaîne a été modifiée, mais l’ancien logo n’a pas pu être supprimé de MinIO.";
           });
         }
+        const oldBannerKeys = (editingChannel.banner_urls ?? []).map(storedBannerKey).filter((key): key is string => Boolean(key));
+        const currentBannerKeys = finalBannerUrls.map(storedBannerKey).filter((key): key is string => Boolean(key));
+        for (const key of oldBannerKeys.filter((item) => !currentBannerKeys.includes(item))) {
+          await api<void>(`/admin/catalog/channel-banners/${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => {
+            logoCleanupWarning = "La chaîne a été modifiée, mais une ancienne bannière n’a pas pu être supprimée de MinIO.";
+          });
+        }
       } else {
         const created = await api<Channel>("/admin/catalog/channels", {
           method: "POST",
-          body: JSON.stringify({ ...payload, logo_url: logoUrl, stream_url: streamUrl.trim(), stream_protocol: streamProtocol || "hls", is_active: false }),
+          body: JSON.stringify({ ...payload, banner_urls: finalBannerUrls, banner_descriptions: finalBannerDescriptions, logo_url: logoUrl, stream_url: streamUrl.trim(), stream_protocol: streamProtocol || "hls", is_active: false }),
         });
         uploadedLogoKey = null;
+        uploadedBannerKeys.length = 0;
         setChannels((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
       }
       const actionMessage = wasEditing ? `La chaîne « ${savedChannelName} » a été modifiée.` : `La chaîne « ${savedChannelName} » a été créée.`;
@@ -149,6 +216,7 @@ export default function ChannelsPage() {
       if (uploadedLogoKey) {
         await api<void>(`/admin/catalog/channel-logos/${encodeURIComponent(uploadedLogoKey)}`, { method: "DELETE" }).catch(() => undefined);
       }
+      await Promise.all(uploadedBannerKeys.map((key) => api<void>(`/admin/catalog/channel-banners/${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => undefined)));
       const message = cause instanceof Error ? cause.message : "Enregistrement impossible.";
       setError(message);
       showActionFeedback("error", message);
@@ -169,8 +237,10 @@ export default function ChannelsPage() {
           logoCleanupFailed = true;
         });
       }
+      const bannerKeys = (channel.banner_urls ?? []).map(storedBannerKey).filter((key): key is string => Boolean(key));
+      await Promise.all(bannerKeys.map((key) => api<void>(`/admin/catalog/channel-banners/${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => { logoCleanupFailed = true; })));
       if (logoCleanupFailed) {
-        const message = `La chaîne « ${channel.name} » a été supprimée, mais son logo est resté dans MinIO.`;
+        const message = `La chaîne « ${channel.name} » a été supprimée, mais son logo ou une bannière est resté dans MinIO.`;
         setError(message); showActionFeedback("info", message);
       } else {
         showActionFeedback("success", `La chaîne « ${channel.name} » a été supprimée.`);
@@ -206,25 +276,77 @@ export default function ChannelsPage() {
     {(adding || editingChannel) && <Modal label={editingChannel ? "Modifier une chaîne" : "Ajouter une chaîne"} onClose={() => { setAdding(false); resetForm(); }}><section className="card create-card">
       <div className="create-heading"><div><span className="eyebrow muted">{editingChannel ? "MODIFICATION DU CATALOGUE" : "NOUVELLE ENTRÉE"}</span><h2>{editingChannel ? `Modifier ${editingChannel.name}` : "Ajouter une chaîne"}</h2></div><button className="close-button" type="button" aria-label="Fermer" onClick={() => { setAdding(false); resetForm(); }}><XIcon size={18} /></button></div>
       {error && <div className="notice error-notice">{error}</div>}
-      <form className="create-form" onSubmit={saveChannel}>
+      <form id="channel-editor-form" className="create-form channel-create-form" onSubmit={saveChannel}>
         <label>Nom de la chaîne<input autoFocus required minLength={2} maxLength={160} value={name} onChange={(event) => updateName(event.target.value)} placeholder="Ex. TVChap Info" /></label>
         <label>Identifiant URL<input required minLength={2} maxLength={180} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="tvchap-info" /></label>
         <label>Pays<select required value={countryId} onChange={(event) => setCountryId(event.target.value)}>{countries.map((country) => <option key={country.id} value={country.id}>{countryFlag(country.code)} {country.name} ({country.code})</option>)}</select></label>
-        <label>Logo de la chaîne (PNG, JPEG ou WebP · 10 Mo maximum)<input type="file" accept="image/png,image/jpeg,image/webp" required={!editingChannel} onChange={(event) => { const file = event.target.files?.[0] ?? null; setLogoFile(file); setLogoPreview(file ? URL.createObjectURL(file) : editingChannel?.logo_url ?? ""); }} /><small className="field-hint">Les images très grandes sont réduites automatiquement avant leur stockage.</small>{logoPreview && <span className="logo-preview"><img src={logoPreview} alt="Aperçu du logo sélectionné" /><span>{logoFile?.name ?? (editingChannel ? "Logo actuel" : "")}</span></span>}</label>
+        <label className="logo-upload-field form-full-field">Logo de la chaîne (PNG, JPEG ou WebP · 10 Mo maximum)
+          <div className="logo-image-control">
+            {logoPreview ? <img className="logo-image-preview" src={logoPreview} alt="Aperçu du logo sélectionné" /> : <div className="banner-image-empty"><PlusIcon size={19} /><strong>Choisir le logo</strong><small>PNG, JPEG ou WebP</small></div>}
+            <span className="banner-image-overlay">{logoPreview ? "Remplacer le logo" : "Parcourir les fichiers"}</span>
+            <input className="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp" required={!editingChannel} onChange={(event) => { const file = event.target.files?.[0] ?? null; setLogoFile(file); setLogoPreview(file ? URL.createObjectURL(file) : editingChannel?.logo_url ?? ""); }} />
+          </div>
+          <small className="field-hint">Les images très grandes sont réduites automatiquement avant leur stockage.</small>
+          {logoFile && <small className="banner-file-name">{logoFile.name}</small>}
+        </label>
+        <fieldset className="channel-banners-field">
+          <legend>Bannières de la chaîne</legend>
+          <small className="field-hint">Ajoutez au moins deux images (trois maximum). Elles seront stockées dans MinIO.</small>
+          <div className="channel-banners-grid">
+            {[0, 1, 2].map((index) => (
+              <div className="banner-upload" key={index}>
+                <label className="banner-upload-title" htmlFor={`banner-file-${index}`}>
+                  Bannière {index + 1}<span>{index < 2 ? "Requise" : "Facultative"}</span>
+                </label>
+                <div className="banner-image-control">
+                  {bannerPreviews[index]
+                    ? <img className="banner-preview" src={bannerPreviews[index]} alt={`Aperçu de la bannière ${index + 1}`} />
+                    : <div className="banner-image-empty"><PlusIcon size={22} /><strong>Choisir une image</strong><small>PNG, JPEG ou WebP</small></div>}
+                  <span className="banner-image-overlay">{bannerPreviews[index] ? "Remplacer l’image" : "Parcourir les fichiers"}</span>
+                  <input
+                    id={`banner-file-${index}`}
+                    className="banner-file-input"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-label={`Choisir la bannière ${index + 1}`}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      const previews = [...bannerPreviewUrls.current];
+                      if (previews[index]?.startsWith("blob:")) URL.revokeObjectURL(previews[index]);
+                      previews[index] = file ? URL.createObjectURL(file) : editingChannel?.banner_urls?.[index] ?? "";
+                      bannerPreviewUrls.current = previews;
+                      setBannerFiles((current) => current.map((item, itemIndex) => itemIndex === index ? file : item));
+                      setBannerPreviews(previews);
+                    }}
+                  />
+                </div>
+                {bannerFiles[index] && <small className="banner-file-name">{bannerFiles[index]?.name}</small>}
+                <textarea
+                  aria-label={`Description de la bannière ${index + 1}`}
+                  rows={2}
+                  maxLength={2000}
+                  value={bannerDescriptions[index] ?? ""}
+                  onChange={(event) => setBannerDescriptions((current) => current.map((description, itemIndex) => itemIndex === index ? event.target.value : description))}
+                  placeholder={`Description de la bannière ${index + 1}`}
+                />
+              </div>
+            ))}
+          </div>
+        </fieldset>
         <label className="form-full-field">Lien du flux vidéo (API)<input type="url" required={!editingChannel} value={streamUrl} onChange={(event) => setStreamUrl(event.target.value)} placeholder="https://serveur/chaine/index.m3u8" /><small className="field-hint">{editingChannel ? "Le lien actuel est affiché et peut être remplacé. Il sera chiffré avant son enregistrement." : "L’URL sera chiffrée avant son enregistrement."}</small></label>
         <label>Format du flux<select required={!editingChannel} value={streamProtocol} onChange={(event) => setStreamProtocol(event.target.value as "hls" | "dash" | "")}><option value="">{editingChannel ? "Conserver le format actuel" : "Choisir un format"}</option><option value="hls">HLS (.m3u8)</option><option value="dash">MPEG-DASH (.mpd)</option></select></label>
-        <label className="form-full-field">Description<textarea maxLength={2000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Description facultative" /></label>
-        <fieldset className="category-checks"><legend>Catégories</legend>{categories.length ? categories.map((category) => <label key={category.id}><input type="checkbox" disabled={!category.is_active && (!editingChannel || !categoryIds.includes(category.id))} checked={categoryIds.includes(category.id)} onChange={(event) => setCategoryIds((current) => event.target.checked ? [...current, category.id] : current.filter((id) => id !== category.id))} /> {category.name}{!category.is_active ? " (inactive)" : ""}</label>) : <span className="muted-text">Aucune catégorie disponible.</span>}</fieldset>
+        <label className="form-full-field channel-description-field">Description<textarea className="channel-description" maxLength={2000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Description facultative" /></label>
+        <fieldset className="category-checks"><legend>Catégories</legend>{categories.length ? categories.map((category) => <label className="category-check-option" key={category.id}><input type="checkbox" disabled={!category.is_active && (!editingChannel || !categoryIds.includes(category.id))} checked={categoryIds.includes(category.id)} onChange={(event) => setCategoryIds((current) => event.target.checked ? [...current, category.id] : current.filter((id) => id !== category.id))} /><span className="category-check-name">{category.name}</span>{!category.is_active && <small>Inactive</small>}</label>) : <span className="muted-text">Aucune catégorie disponible.</span>}</fieldset>
         <label className="checkbox-label"><input type="checkbox" checked={isFree} onChange={(event) => setIsFree(event.target.checked)} /> Chaîne gratuite</label>
         <p className="form-hint">{editingChannel ? "Les modifications du logo sont stockées dans MinIO. Le flux existant est conservé si vous laissez son champ vide." : "Le logo sera stocké dans MinIO. La chaîne sera créée inactive; le lien du flux sera enregistré chiffré et utilisé par le lecteur après activation."}</p>
-        <div className="form-actions"><button type="button" className="secondary-button" onClick={() => { setAdding(false); resetForm(); }}>Annuler</button><button className="primary-button" disabled={saving || !countryId}>{saving ? "Enregistrement…" : editingChannel ? "Enregistrer les modifications" : "Créer la chaîne"}</button></div>
       </form>
+      <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => { setAdding(false); resetForm(); }}>Annuler</button><button form="channel-editor-form" type="submit" className="primary-button" disabled={saving || !countryId}>{saving ? "Enregistrement…" : editingChannel ? "Enregistrer les modifications" : "Créer la chaîne"}</button></div>
     </section></Modal>}
     {deletingChannel && <Modal label="Confirmer la suppression" onClose={() => setDeletingChannel(null)}><section className="card create-card">
       <div className="create-heading"><div><span className="eyebrow muted">SUPPRESSION</span><h2>Supprimer {deletingChannel.name} ?</h2></div><button className="close-button" type="button" aria-label="Fermer" onClick={() => setDeletingChannel(null)}><XIcon size={18} /></button></div>
       <p className="form-hint">Cette suppression est définitive. Si la chaîne est liée à des droits de diffusion ou à des historiques, le serveur la protégera et vous pourrez la désactiver à la place.</p>
       {error && <div className="notice error-notice">{error}</div>}
-      <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setDeletingChannel(null)}>Annuler</button><button type="button" className="danger-button" disabled={deletingId === deletingChannel.id} onClick={() => deleteChannel(deletingChannel)}>{deletingId === deletingChannel.id ? "Suppression…" : "Supprimer définitivement"}</button></div>
+      <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setDeletingChannel(null)}>Annuler</button><button type="button" className="danger-button" disabled={deletingId === deletingChannel.id} onClick={() => deleteChannel(deletingChannel)}>{deletingId === deletingChannel.id ? "Suppression…" : "Supprimer définitivement"}</button></div>
     </section></Modal>}
     <section className="card full-table-card"><div className="list-toolbar"><div><h2>Toutes les chaînes</h2><span className="muted-text">{loading ? "Chargement…" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}</span></div><label className="search-box"><SearchIcon size={15} /><input aria-label="Rechercher une chaîne" placeholder="Rechercher…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
       <div className="catalog-filters" role="group" aria-label="Filtrer les chaînes">{([["all", "Toutes"], ["active", "Actives"], ["inactive", "Inactives"], ["free", "Gratuites"], ["paid", "Payantes"]] as [ChannelFilter, string][]).map(([value, label]) => <button type="button" key={value} className={`filter-chip${filter === value ? " selected" : ""}`} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div>

@@ -134,7 +134,7 @@ export default function CountriesPage() {
         </div>
       </section> : <section className="card create-card">
         <div className="create-heading"><div><span className="eyebrow muted">NOUVELLE ENTRÉE</span><h2>Ajouter un pays</h2></div><button className="close-button" type="button" aria-label="Fermer" onClick={() => setAdding(false)}><XIcon size={18} /></button></div>
-        <form className="create-form" onSubmit={createCountry}>
+        <form id="country-create-form" className="create-form" onSubmit={createCountry}>
           <label className="country-picker-label">Pays et drapeau
             <button type="button" className="country-picker-trigger" aria-haspopup="listbox" aria-expanded="false" onClick={() => { setCountrySearch(""); setCountryPickerOpen(true); }}>
               {selectedCountry ? <><span className="country-picker-flag">{selectedCountry.flag}</span><span className="country-picker-name">{selectedCountry.name}</span><span className="country-picker-code">{selectedCountry.code}</span></> : <span className="country-picker-placeholder">Choisir un pays</span>}
@@ -143,8 +143,8 @@ export default function CountriesPage() {
           </label>
           <label>Identifiant URL<input required minLength={2} maxLength={140} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="cote-divoire" /></label>
           <p className="form-hint">Le pays sera créé comme inactif. Configurez exactement cinq chaînes gratuites actives avant de l’activer.</p>
-          <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button className="primary-button" disabled={saving || !selectedCountry || existingCountryCodes.has(selectedCountry.code)}>{saving ? "Enregistrement…" : "Créer le pays"}</button></div>
         </form>
+        <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button form="country-create-form" type="submit" className="primary-button" disabled={saving || !selectedCountry || existingCountryCodes.has(selectedCountry.code)}>{saving ? "Enregistrement…" : "Créer le pays"}</button></div>
       </section>}
     </Modal>}
     <section className="card full-table-card">

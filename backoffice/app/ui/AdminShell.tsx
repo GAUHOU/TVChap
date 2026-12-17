@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AdminUser, clearSession } from "../lib/api";
+import { AdminUser, clearSession, getTokens } from "../lib/api";
 import { ActionFeedback } from "./ActionFeedback";
 import {
   ArrowLeftRightIcon,
@@ -55,7 +55,7 @@ export function AdminShell({ active, user, children }: { active: SectionKey; use
 
   async function logout() {
     try {
-      const refreshToken = sessionStorage.getItem("tvchap_refresh_token");
+      const refreshToken = getTokens()?.refreshToken;
       if (refreshToken) {
         await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1"}/auth/logout`, {
           method: "POST",

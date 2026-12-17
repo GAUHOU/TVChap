@@ -119,7 +119,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         backgroundColor: Colors.white,
         textStyle: const TextStyle(fontSize: 16, color: authNavy),
         bottomSheetHeight: MediaQuery.sizeOf(context).height * .72,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
         inputDecoration: InputDecoration(
           hintText: 'Rechercher un pays',
           prefixIcon: const Padding(
@@ -130,7 +130,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             minWidth: 44,
             minHeight: 44,
           ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
         ),
       ),
       onSelect: (country) {
@@ -151,7 +151,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       const SizedBox(width: 7),
       InkWell(
         onTap: _choosePhoneCountry,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(13),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
@@ -318,7 +318,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                       width: 1.5,
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(13),
                                     ),
                                     visualDensity: VisualDensity.compact,
                                   ),

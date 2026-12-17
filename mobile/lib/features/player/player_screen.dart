@@ -401,7 +401,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     child: AspectRatio(
       aspectRatio: 16 / 9,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -438,7 +438,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(
       color: const Color(0xFF101723),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       border: Border.all(color: Colors.white12),
     ),
     child: Column(
@@ -497,7 +497,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: const Color(0xFF101723),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         border: Border.all(
           color: const Color(0xFFFFC247).withValues(alpha: .45),
         ),
@@ -529,7 +529,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
       color: const Color(0xFF101723),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
       border: Border.all(color: Colors.white12),
     ),
     child: Column(
@@ -627,7 +627,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       color: _accessType == 'trial'
           ? const Color(0xFFFFE2AE)
           : const Color(0xFFD8F5DF),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: Text(
       _accessType == 'trial'
@@ -871,7 +871,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: const Color(0xE8101725),
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1053,7 +1053,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: const Color(0xE8101725),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1084,7 +1084,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: const Color(0xFF101A2A),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(color: Colors.white24),
         ),
         child: Column(
@@ -1373,7 +1373,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
               margin: const EdgeInsets.only(top: 4),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(13),
               ),
             ),
           ],
@@ -1396,7 +1396,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(13),
         ),
         child: Text(
           channel.name.characters.first.toUpperCase(),
@@ -1410,7 +1410,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     }
     final url = widget.api.resolveMediaUrl(source);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(13),
       child: Image.network(
         url,
         width: size,
@@ -1438,7 +1438,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
     decoration: BoxDecoration(
       color: const Color(0xCCB60021),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(13),
     ),
     child: const Row(
       mainAxisSize: MainAxisSize.min,
