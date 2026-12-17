@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_skeleton.dart';
 import '../auth/auth_state.dart';
 import '../catalog/catalog_models.dart';
 import 'playback_repository.dart';
@@ -1070,13 +1071,28 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     ),
   );
 
-  Widget _buildLoadingOverlay() => const Center(
+  Widget _buildLoadingOverlay() => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-        SizedBox(height: 9),
-        Text(
+        TvChapSkeleton(
+          baseColor: const Color(0xFF174174),
+          highlightColor: const Color(0xFF2860A0),
+          child: const SizedBox(
+            width: 112,
+            height: 38,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TvChapSkeletonBlock(width: 26, height: 26, radius: 13),
+                SizedBox(width: 9),
+                TvChapSkeletonBlock(width: 68, height: 9, radius: 5),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
           'Connexion au direct…',
           style: TextStyle(color: Colors.white, fontSize: 12),
         ),

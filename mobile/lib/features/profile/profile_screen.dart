@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_skeleton.dart';
 import '../auth/auth_widgets.dart';
 import '../auth/auth_state.dart';
 import '../auth/login_screen.dart';
@@ -324,10 +325,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               if (_loading && _user == null)
                 const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(
-                    child: CircularProgressIndicator(color: _profileBlue),
-                  ),
+                  padding: EdgeInsets.only(top: 8, bottom: 20),
+                  child: ProfileSkeleton(),
                 )
               else if (_error != null)
                 _errorCard(_error!, onRetry: _loadProfile)

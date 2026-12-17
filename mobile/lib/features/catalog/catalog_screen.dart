@@ -4,6 +4,7 @@ import 'package:country_picker/country_picker.dart' as phone_picker;
 import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_skeleton.dart';
 import '../player/player_screen.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
@@ -466,13 +467,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 const SizedBox(height: 8),
-                if (_error != null) _buildError(),
-                if (_loading && _channels.isEmpty)
+                if (_error != null)
+                  _buildError()
+                else if (_loading && _channels.isEmpty)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 25),
-                    child: Center(
-                      child: CircularProgressIndicator(color: _blue),
-                    ),
+                    padding: EdgeInsets.only(top: 8, bottom: 20),
+                    child: CatalogHomeSkeleton(),
                   )
                 else ...[
                   if (featuredChannels.isNotEmpty)
@@ -1206,9 +1206,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     ),
                   )
                 else if (_loading && _channels.isEmpty)
-                  const SliverFillRemaining(
-                    child: Center(
-                      child: CircularProgressIndicator(color: _blue),
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: ChannelListSkeleton(),
                     ),
                   )
                 else if (channels.isEmpty)
@@ -1289,11 +1290,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 if (_error != null)
                   _buildError()
                 else if (_loading && _channels.isEmpty)
-                  const SizedBox(
-                    height: 360,
-                    child: Center(
-                      child: CircularProgressIndicator(color: _blue),
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: RecommendationSkeleton(),
                   )
                 else ...[
                   _sectionTitle('★  Recommandées pour vous'),
