@@ -347,7 +347,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               index: _selectedTab,
               children: [
                 _showRecommendations ? _buildRecommendations() : _buildHome(),
-                _buildPopularChannels(),
+                _buildAllChannels(),
                 _buildFavorites(),
                 _buildUtilityPage(
                   title: 'Historique',
@@ -387,6 +387,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: Row(
           children: [
             _bottomItem(0, 'Accueil', TvChapIcons.home, TvChapIcons.homeFilled),
+            _bottomItem(
+              1,
+              'Les chaînes',
+              TvChapIcons.liveTv,
+              TvChapIcons.liveTv,
+            ),
             _bottomItem(
               2,
               'Favoris',
@@ -1186,11 +1192,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return ordered.toSet().toList(growable: false);
   }
 
-  Widget _buildPopularChannels() {
+  Widget _buildAllChannels() {
     final channels = _searchedChannels;
     return Column(
       children: [
-        _mainTabHeader('Chaînes Populaires', showSearch: true),
+        _mainTabHeader('Toutes les chaînes', showSearch: true),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _loadCatalog(loadCountries: true),
