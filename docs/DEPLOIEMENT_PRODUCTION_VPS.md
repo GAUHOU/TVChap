@@ -20,7 +20,7 @@ Le Nginx conteneurisé ne termine pas TLS. Le proxy installé sur le VPS doit re
 
 ## 2. Préparer le VPS et le dépôt
 
-Prérequis : Ubuntu, Docker Engine, le plugin Docker Compose v2, Git et un proxy TLS installé sur l'hôte. Configurez l'enregistrement DNS `A` du domaine vers l'adresse publique du VPS et le VirtualHost HTTPS correspondant.
+Prérequis : Ubuntu, Docker Engine, le plugin Docker Compose v2, Git et un proxy TLS installé sur l'hôte. Configurez l'enregistrement DNS `A` de `tvchap.hifadih.net` vers l'adresse publique du VPS et le VirtualHost HTTPS correspondant.
 
 Sur le VPS, clonez le dépôt une première fois :
 
@@ -50,13 +50,13 @@ nano infrastructure/.env.production
 
 Renseignez les vraies valeurs, sans conserver les textes d'exemple :
 
-- `DOMAIN_NAME` : domaine public de TVChap.
+- `DOMAIN_NAME=tvchap.hifadih.net` : domaine public de TVChap.
 - `NGINX_BIND_IP=127.0.0.1` et `NGINX_PORT=8088` si le proxy TLS tourne sur le même VPS. Si le proxy se trouve ailleurs, choisissez une interface joignable et filtrez strictement le port avec le pare-feu.
 - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` et `REDIS_PASSWORD`.
 - `JWT_SECRET_KEY` : secret aléatoire d'au moins 32 caractères.
 - `MINIO_ROOT_USER` et `MINIO_ROOT_PASSWORD` : identifiants propres à cette installation, mot de passe d'au moins 24 caractères.
-- `CORS_ORIGINS` : origine exacte du backoffice, sans joker `*`.
-- `PUBLIC_API_URL=https://<domaine>/api/v1` et `NEXT_PUBLIC_API_URL=/api/v1`.
+- `CORS_ORIGINS=https://tvchap.hifadih.net` : origine exacte du backoffice, sans joker `*`.
+- `PUBLIC_API_URL=https://tvchap.hifadih.net/api/v1` et `NEXT_PUBLIC_API_URL=/api/v1`.
 
 Ne commitez jamais `infrastructure/.env.production`. Le dépôt l'ignore déjà. Ne réutilisez pas les secrets de développement.
 

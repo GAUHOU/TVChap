@@ -84,7 +84,7 @@ NGINX_PORT=$(read_env_value NGINX_PORT)
 POSTGRES_USER=$(read_env_value POSTGRES_USER)
 POSTGRES_DB=$(read_env_value POSTGRES_DB)
 
-DOMAIN_NAME="${DOMAIN_NAME:-tvchap.example}"
+DOMAIN_NAME="${DOMAIN_NAME:-tvchap.hifadih.net}"
 NGINX_PORT="${NGINX_PORT:-8088}"
 POSTGRES_USER="${POSTGRES_USER:-tvchap}"
 POSTGRES_DB="${POSTGRES_DB:-tvchap_db}"
