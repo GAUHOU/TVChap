@@ -1,16 +1,46 @@
-# Déploiement de TVChap en production sur VPS
+# Déploiement de TVChap en production sur un VPS
 
-Ce guide correspond aux fichiers `infrastructure/docker-compose.prod.yml`, `infrastructure/nginx/conf.d/app.conf` et `deploy.sh`.
-Nginx conteneurisé écoute en HTTP sur le port `8088`; la terminaison TLS (HTTPS sur 80/443) est assurée par le proxy externe installé sur le VPS (Apache ou Nginx hôte).
+Ce guide décrit le déploiement manuel de TVChap sur un VPS Ubuntu avec Docker Compose. Le chemin recommandé construit les images directement sur le serveur avec `infrastructure/docker-compose.prod.yml` et `./deploy.sh`. La variante Docker Hub est documentée dans [GUIDE_DOCKER_HUB_ET_DEPLOIEMENT.md](GUIDE_DOCKER_HUB_ET_DEPLOIEMENT.md).
 
-## 1. Préparer le serveur
+## 1. Architecture de production
 
-Prévoir un VPS Ubuntu avec **Docker Engine** et **Docker Compose v2**.
-- Les ports publics `80` et `443` sont gérés par le proxy TLS externe.
-- Le port `8088` doit être accessible uniquement depuis `127.0.0.1` (protégé d'Internet par le pare-feu).
-- Configurez le DNS `A` de votre domaine (ex. `tvchap.example`) vers l'IP publique du VPS, puis configurez un VirtualHost HTTPS pointant vers `http://127.0.0.1:8088` en conservant `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`.
+```text
+Internet
+  └── DNS du domaine TVChap
+       └── Proxy TLS externe sur 80/443 (Apache ou Nginx de l'hôte)
+            └── HTTP 127.0.0.1:8088
+                 └── Nginx conteneurisé
+                      ├── /api/* → FastAPI (api:8000)
+                      └── /*      → Next.js (backoffice:3000)
+```
 
-## 2. Configurer les secrets
+Compose exécute PostgreSQL 17, Redis 7, MinIO, l'API FastAPI, le backoffice Next.js et Nginx. PostgreSQL, Redis et MinIO restent sur le réseau Docker et leurs ports ne sont pas publiés sur l'hôte. Les données sont stockées dans les volumes nommés `tvchap_postgres_data`, `tvchap_redis_data` et `tvchap_minio_data`.
+
+Le Nginx conteneurisé ne termine pas TLS. Le proxy installé sur le VPS doit recevoir HTTPS, gérer les certificats et relayer vers `http://127.0.0.1:8088`, en conservant `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`. Les WebSockets doivent être relayés pour Next.js. N'exposez pas directement le port 8088 à Internet.
+
+## 2. Préparer le VPS et le dépôt
+
+Prérequis : Ubuntu, Docker Engine, le plugin Docker Compose v2, Git et un proxy TLS installé sur l'hôte. Configurez l'enregistrement DNS `A` du domaine vers l'adresse publique du VPS et le VirtualHost HTTPS correspondant.
+
+Sur le VPS, clonez le dépôt une première fois :
+
+```bash
+git clone https://github.com/GAUHOU/TVChap.git
+cd TVChap
+```
+
+Pour les mises à jour, récupérez la révision souhaitée dans ce clone avant de lancer le script :
+
+```bash
+git fetch origin
+git pull --ff-only
+```
+
+`deploy.sh` ne fait pas lui-même de `git pull` : il déploie le contenu déjà présent dans le répertoire.
+
+## 3. Configurer les secrets de production
+
+Créez le fichier privé à partir du modèle :
 
 ```bash
 cp infrastructure/.env.production.example infrastructure/.env.production
@@ -18,33 +48,56 @@ chmod 600 infrastructure/.env.production
 nano infrastructure/.env.production
 ```
 
-Renseignez impérativement :
-- `JWT_SECRET_KEY` (au moins 32 caractères aléatoires)
-- `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MINIO_ROOT_PASSWORD` (au moins 24 caractères chacun)
-- `CORS_ORIGINS` (origine exacte du domaine sans `*`)
-- `PUBLIC_API_URL` (ex. `https://tvchap.example/api/v1`) et `NEXT_PUBLIC_API_URL=/api/v1`
+Renseignez les vraies valeurs, sans conserver les textes d'exemple :
 
-Ne commitez jamais `infrastructure/.env.production`.
+- `DOMAIN_NAME` : domaine public de TVChap.
+- `NGINX_BIND_IP=127.0.0.1` et `NGINX_PORT=8088` si le proxy TLS tourne sur le même VPS. Si le proxy se trouve ailleurs, choisissez une interface joignable et filtrez strictement le port avec le pare-feu.
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` et `REDIS_PASSWORD`.
+- `JWT_SECRET_KEY` : secret aléatoire d'au moins 32 caractères.
+- `MINIO_ROOT_USER` et `MINIO_ROOT_PASSWORD` : identifiants propres à cette installation, mot de passe d'au moins 24 caractères.
+- `CORS_ORIGINS` : origine exacte du backoffice, sans joker `*`.
+- `PUBLIC_API_URL=https://<domaine>/api/v1` et `NEXT_PUBLIC_API_URL=/api/v1`.
 
-## 3. Déployer et appliquer les migrations
+Ne commitez jamais `infrastructure/.env.production`. Le dépôt l'ignore déjà. Ne réutilisez pas les secrets de développement.
+
+## 4. Déployer depuis les sources sur le VPS
+
+Depuis la racine du dépôt :
 
 ```bash
 ./deploy.sh
 ```
 
-Le script :
-1. Contrôle la présence de Docker, Docker Compose et des secrets requis.
-2. Démarre `postgres`, `redis` et `minio`, puis attend que PostgreSQL soit prêt (`pg_isready`).
-3. Construit l'image `api` et applique les migrations Alembic (`alembic upgrade head`) **avant** de démarrer le reste de la pile.
-4. Démarre `api`, `backoffice` (Next.js Standalone) et `nginx`.
+Le script contrôle Docker, Compose et plusieurs secrets. Il démarre PostgreSQL, Redis et MinIO, attend que PostgreSQL réponde, construit l'image API et exécute `alembic upgrade head` avant de démarrer l'API, le backoffice et Nginx. Une erreur de migration arrête le script. Enfin, il affiche l'état des services Compose.
 
-## 4. Vérifications après déploiement
+Les images API et backoffice sont construites sur le VPS. Le premier build peut prendre plus de temps que les suivants. Cette méthode n'est pas un déploiement sans interruption : Compose recrée les services applicatifs.
+
+## 5. Vérifier le déploiement
 
 ```bash
-docker compose --env-file infrastructure/.env.production -f infrastructure/docker-compose.prod.yml ps
-docker compose --env-file infrastructure/.env.production -f infrastructure/docker-compose.prod.yml logs --tail=100 api backoffice nginx
+docker compose --env-file infrastructure/.env.production \
+  -f infrastructure/docker-compose.prod.yml ps
+
+docker compose --env-file infrastructure/.env.production \
+  -f infrastructure/docker-compose.prod.yml logs --tail=100 api backoffice nginx
+
+curl -fsS http://127.0.0.1:8088/api/v1/health
 ```
 
-- L'API répond sur `/api/v1/health`.
-- Le back-office est servi sur `/`.
-- PostgreSQL, Redis et MinIO ne publient aucun port sur Internet.
+Vérifiez ensuite le domaine en HTTPS depuis un navigateur et depuis un client externe. Confirmez que `/` sert le backoffice et que `/api/v1/health` répond par le domaine public.
+
+## 6. Mise à jour, sauvegarde et retour arrière
+
+Avant une mise à jour, sauvegardez PostgreSQL et les données MinIO. Puis mettez à jour le clone et relancez `./deploy.sh`. Une sauvegarde doit être conservée hors du VPS et une restauration doit être testée sur un environnement isolé ; les volumes Docker ne remplacent pas une sauvegarde.
+
+Les migrations de schéma peuvent rendre un retour à l'ancienne image incompatible. En cas d'échec, consultez les journaux et restaurez la sauvegarde si nécessaire. Ne marquez pas une migration comme appliquée pour contourner une erreur.
+
+Le dépôt fournit un script de sauvegarde de base, mais ne configure pas une planification, une rétention hors serveur ni une restauration automatique vérifiée. Ces tâches doivent être configurées avant l'ouverture en production.
+
+## 7. Variante avec Docker Hub
+
+Utilisez cette variante si vous souhaitez construire les images hors du VPS et publier des versions au registre. Suivez [le guide Docker Hub](GUIDE_DOCKER_HUB_ET_DEPLOIEMENT.md). Elle n'est pas lancée automatiquement par `deploy.sh` ni par GitHub Actions.
+
+## Limites d'automatisation
+
+Le workflow CI vérifie le code et les configurations, mais ne publie pas les images, ne se connecte pas au VPS et ne redémarre pas la production. Le déploiement reste manuel. Cette documentation décrit la configuration du dépôt ; elle ne prouve pas qu'un VPS donné a été configuré ou qu'une version donnée y est active.
