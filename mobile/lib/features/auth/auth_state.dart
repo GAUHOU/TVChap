@@ -96,6 +96,34 @@ class AuthState {
     }
   }
 
+  Future<String?> refreshAccessToken() async {
+    if (refreshToken == null || refreshToken!.isEmpty) {
+      try {
+        refreshToken = await _storage.read(key: _refreshKey);
+      } on Object {
+        sessionStorageUnavailable = true;
+      }
+    }
+    final token = refreshToken;
+    if (token == null || token.isEmpty) return null;
+
+    final api = ApiClient();
+    try {
+      final response = await api.post(
+        'auth/refresh',
+        body: {'refresh_token': token},
+        bearerToken: accessToken,
+      ) as Map<String, dynamic>;
+      await storeTokens(response);
+      return accessToken;
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) await clearTokens();
+      rethrow;
+    } finally {
+      api.close();
+    }
+  }
+
   bool _accessTokenIsValid(String? token) {
     if (token == null || token.isEmpty) return false;
     final parts = token.split('.');

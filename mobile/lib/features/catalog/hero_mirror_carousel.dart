@@ -21,6 +21,7 @@ class HeroMirrorCarousel extends StatefulWidget {
     required this.resolveMediaUrl,
     required this.onTapSlide,
     this.showChannelName = true,
+    this.showChannelLogo = false,
     this.showPlayButton = false,
     this.showPageIndicators = true,
     this.onPlay,
@@ -30,6 +31,7 @@ class HeroMirrorCarousel extends StatefulWidget {
   final String Function(String path) resolveMediaUrl;
   final ValueChanged<Channel> onTapSlide;
   final bool showChannelName;
+  final bool showChannelLogo;
   final bool showPlayButton;
   final bool showPageIndicators;
   final VoidCallback? onPlay;
@@ -179,6 +181,7 @@ class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
                               resolveMediaUrl: widget.resolveMediaUrl,
                               onTap: () => widget.onTapSlide(slide.channel),
                               showChannelName: widget.showChannelName,
+                              showChannelLogo: widget.showChannelLogo,
                               showPlayButton: widget.showPlayButton,
                               onPlay: widget.onPlay,
                             ),
@@ -248,6 +251,7 @@ class _MirrorSlideCard extends StatelessWidget {
     required this.resolveMediaUrl,
     required this.onTap,
     required this.showChannelName,
+    required this.showChannelLogo,
     required this.showPlayButton,
     required this.onPlay,
   });
@@ -262,6 +266,7 @@ class _MirrorSlideCard extends StatelessWidget {
   final String Function(String path) resolveMediaUrl;
   final VoidCallback onTap;
   final bool showChannelName;
+  final bool showChannelLogo;
   final bool showPlayButton;
   final VoidCallback? onPlay;
 
@@ -287,6 +292,7 @@ class _MirrorSlideCard extends StatelessWidget {
       showSheen: showSheen,
       sheenAnimation: sheenAnimation,
       showChannelName: showChannelName,
+      showChannelLogo: showChannelLogo,
       showPlayButton: showPlayButton,
       onPlay: onPlay,
     );
@@ -355,6 +361,7 @@ class _MirrorSlideCard extends StatelessWidget {
                           sheenAnimation: sheenAnimation,
                           isReflection: true,
                           showChannelName: false,
+                          showChannelLogo: false,
                           showPlayButton: false,
                           onPlay: null,
                         ),
@@ -381,6 +388,7 @@ class _CardVisual extends StatelessWidget {
     required this.showSheen,
     required this.sheenAnimation,
     required this.showChannelName,
+    required this.showChannelLogo,
     required this.showPlayButton,
     required this.onPlay,
     this.isReflection = false,
@@ -394,6 +402,7 @@ class _CardVisual extends StatelessWidget {
   final bool showSheen;
   final Animation<double> sheenAnimation;
   final bool showChannelName;
+  final bool showChannelLogo;
   final bool showPlayButton;
   final VoidCallback? onPlay;
   final bool isReflection;
@@ -562,6 +571,35 @@ class _CardVisual extends StatelessWidget {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+            ),
+          if (showChannelLogo && bannerUrl != null && logoUrl != null)
+            Positioned(
+              top: 12,
+              left: 14,
+              child: Transform.rotate(
+                angle: -0.10,
+                child: Container(
+                  width: 62,
+                  height: 42,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x55000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Image.network(
+                    logoUrl!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ),

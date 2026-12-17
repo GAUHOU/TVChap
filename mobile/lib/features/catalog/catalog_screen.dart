@@ -2477,7 +2477,9 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
       slides.add((
         channel: channel,
         bannerUrl: imageUrl,
-        logoUrl: null,
+        logoUrl: channel.logoUrl?.trim().isNotEmpty == true
+            ? channel.logoUrl!.trim()
+            : null,
         bannerDescription: description.isEmpty ? null : description,
       ));
     }
@@ -2500,6 +2502,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     resolveMediaUrl: widget.resolveMediaUrl,
     onTapSlide: (_) => _openPlayer(),
     showChannelName: false,
+    showChannelLogo: true,
     showPlayButton: true,
     showPageIndicators: false,
     onPlay: _openPlayer,

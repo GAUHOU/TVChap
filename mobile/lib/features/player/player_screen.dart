@@ -84,26 +84,49 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
   }
 
   Future<void> _openPlayback() async {
-    final token = _accessToken;
-    if (token == null || token.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = 'Connectez-vous pour regarder cette chaîne.';
-        });
-      }
-      return;
-    }
     try {
-      final created = await _playback.createSession(
-        channelId: widget.channel.id,
-        accessToken: token,
-      );
+      await AuthState.instance.restoreSession();
+      final restoredToken = AuthState.instance.accessToken;
+      if (restoredToken == null || restoredToken.isEmpty) {
+        throw const ApiException('Connectez-vous pour regarder cette chaîne.');
+      }
+      var token = restoredToken;
+
+      PlaybackAccess created;
+      try {
+        created = await _playback.createSession(
+          channelId: widget.channel.id,
+          accessToken: token,
+        );
+      } on ApiException catch (error) {
+        if (error.statusCode != 401) rethrow;
+        token = await _renewPlaybackToken();
+        created = await _playback.createSession(
+          channelId: widget.channel.id,
+          accessToken: token,
+        );
+      }
       _sessionId = created.sessionId;
-      final started = await _playback.startSession(
-        sessionId: created.sessionId,
-        accessToken: token,
-      );
+
+      // Prépare le décodeur pendant que l'API valide le démarrage de session.
+      // Le temps réseau du backend est ainsi masqué par l'initialisation HLS.
+      final streamInitialization = _initializeStream(created.streamUrl);
+
+      PlaybackAccess started;
+      try {
+        started = await _playback.startSession(
+          sessionId: created.sessionId,
+          accessToken: token,
+        );
+      } on ApiException catch (error) {
+        if (error.statusCode != 401) rethrow;
+        token = await _renewPlaybackToken();
+        started = await _playback.startSession(
+          sessionId: created.sessionId,
+          accessToken: token,
+        );
+      }
+      _accessToken = token;
       if (!mounted) return;
       setState(() {
         _accessType = started.accessType;
@@ -111,7 +134,6 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         _trialEnded =
             started.accessType == 'trial' &&
             (started.trialDurationSeconds ?? 0) <= 0;
-        _loading = true;
         _error = null;
       });
       if (started.accessType == 'trial' &&
@@ -119,20 +141,35 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         _startTrialCountdown(started.trialDurationSeconds!);
       }
       _startHeartbeat();
-      await _initializeStream(started.streamUrl);
+      await streamInitialization;
     } on ApiException catch (error) {
+      await _controller?.pause();
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.message;
+        _error = error.statusCode == 401
+            ? 'Votre session a expiré. Reconnectez-vous puis réessayez.'
+            : error.message;
       });
     } on Object {
+      await _controller?.pause();
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = 'La chaîne n’a pas pu démarrer. Réessayez.';
       });
     }
+  }
+
+  Future<String> _renewPlaybackToken() async {
+    final token = await AuthState.instance.refreshAccessToken();
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        'Votre session a expiré. Reconnectez-vous puis réessayez.',
+        statusCode: 401,
+      );
+    }
+    return token;
   }
 
   Future<void> _initializeStream(String url) async {
