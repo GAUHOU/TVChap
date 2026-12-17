@@ -20,11 +20,19 @@ class HeroMirrorCarousel extends StatefulWidget {
     required this.slides,
     required this.resolveMediaUrl,
     required this.onTapSlide,
+    this.showChannelName = true,
+    this.showPlayButton = false,
+    this.showPageIndicators = true,
+    this.onPlay,
   });
 
   final List<HeroSlideData> slides;
   final String Function(String path) resolveMediaUrl;
   final ValueChanged<Channel> onTapSlide;
+  final bool showChannelName;
+  final bool showPlayButton;
+  final bool showPageIndicators;
+  final VoidCallback? onPlay;
 
   @override
   State<HeroMirrorCarousel> createState() => _HeroMirrorCarouselState();
@@ -170,6 +178,9 @@ class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
                               sheenAnimation: _sheenController,
                               resolveMediaUrl: widget.resolveMediaUrl,
                               onTap: () => widget.onTapSlide(slide.channel),
+                              showChannelName: widget.showChannelName,
+                              showPlayButton: widget.showPlayButton,
+                              onPlay: widget.onPlay,
                             ),
                           ),
                         ),
@@ -181,7 +192,7 @@ class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
             ),
           ),
         ),
-        if (slides.length > 1)
+        if (slides.length > 1 && widget.showPageIndicators)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(visibleDotCount, (visibleIndex) {
@@ -236,6 +247,9 @@ class _MirrorSlideCard extends StatelessWidget {
     required this.sheenAnimation,
     required this.resolveMediaUrl,
     required this.onTap,
+    required this.showChannelName,
+    required this.showPlayButton,
+    required this.onPlay,
   });
 
   final HeroSlideData slide;
@@ -247,6 +261,9 @@ class _MirrorSlideCard extends StatelessWidget {
   final Animation<double> sheenAnimation;
   final String Function(String path) resolveMediaUrl;
   final VoidCallback onTap;
+  final bool showChannelName;
+  final bool showPlayButton;
+  final VoidCallback? onPlay;
 
   static const _navy = Color(0xFF102A55);
   static const _blue = Color(0xFF183D77);
@@ -269,6 +286,9 @@ class _MirrorSlideCard extends StatelessWidget {
       cardRadius: cardRadius,
       showSheen: showSheen,
       sheenAnimation: sheenAnimation,
+      showChannelName: showChannelName,
+      showPlayButton: showPlayButton,
+      onPlay: onPlay,
     );
 
     return Column(
@@ -334,6 +354,9 @@ class _MirrorSlideCard extends StatelessWidget {
                           showSheen: showSheen,
                           sheenAnimation: sheenAnimation,
                           isReflection: true,
+                          showChannelName: false,
+                          showPlayButton: false,
+                          onPlay: null,
                         ),
                       ),
                     ),
@@ -357,6 +380,9 @@ class _CardVisual extends StatelessWidget {
     required this.cardRadius,
     required this.showSheen,
     required this.sheenAnimation,
+    required this.showChannelName,
+    required this.showPlayButton,
+    required this.onPlay,
     this.isReflection = false,
   });
 
@@ -367,8 +393,12 @@ class _CardVisual extends StatelessWidget {
   final double cardRadius;
   final bool showSheen;
   final Animation<double> sheenAnimation;
+  final bool showChannelName;
+  final bool showPlayButton;
+  final VoidCallback? onPlay;
   final bool isReflection;
 
+  static const _navy = Color(0xFF102A55);
   static const _blue = Color(0xFF183D77);
 
   @override
@@ -487,58 +517,59 @@ class _CardVisual extends StatelessWidget {
             ),
           ),
           // Badge chaîne verre dépoli en haut à gauche
-          Positioned(
-            top: 11,
-            left: 12,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0x660B182E),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.24),
+          if (showChannelName)
+            Positioned(
+              top: 11,
+              left: 12,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const TvChapIcon(
-                        TvChapIcons.liveDot,
-                        color: Color(0xFFFF5252),
-                        size: 9,
+                    decoration: BoxDecoration(
+                      color: const Color(0x660B182E),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.24),
                       ),
-                      const SizedBox(width: 6),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 160),
-                        child: Text(
-                          channel.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const TvChapIcon(
+                          TvChapIcons.liveDot,
+                          color: Color(0xFFFF5252),
+                          size: 9,
+                        ),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 160),
+                          child: Text(
+                            channel.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
           if (description != null)
             Positioned(
               left: 14,
-              right: 14,
+              right: showPlayButton ? 72 : 14,
               bottom: 12,
               child: Text(
                 description!,
@@ -556,6 +587,32 @@ class _CardVisual extends StatelessWidget {
                       offset: Offset(0, 1),
                     ),
                   ],
+                ),
+              ),
+            ),
+          if (showPlayButton && onPlay != null)
+            Positioned(
+              right: 11,
+              bottom: 10,
+              child: Material(
+                color: _navy.withValues(alpha: 0.78),
+                shape: const CircleBorder(
+                  side: BorderSide(color: Colors.white, width: 2),
+                ),
+                child: IconButton(
+                  tooltip: 'Regarder maintenant',
+                  onPressed: onPlay,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 72,
+                    height: 72,
+                  ),
+                  icon: const TvChapIcon(
+                    TvChapIcons.playFilled,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                  iconSize: 44,
                 ),
               ),
             ),

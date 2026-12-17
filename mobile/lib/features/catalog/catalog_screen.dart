@@ -501,7 +501,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   else
                     _freeChannelRail(freeChannels),
                   const SizedBox(height: 22),
-                  _sectionTitle('Les programmes'),
+                  _sectionTitle(
+                    'Les programmes',
+                    onSeeAll: _programs.isEmpty ? null : _showAllPrograms,
+                  ),
                   const SizedBox(height: 10),
                   _programRail(_programs),
                   const SizedBox(height: 22),
@@ -966,138 +969,183 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
     }
     return SizedBox(
-      height: 204,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: programs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 11),
-        itemBuilder: (context, index) => _programCard(programs[index]),
+      height: 240,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 10.0;
+          const thirdCardPeek = 14.0;
+          final cardWidth =
+              (constraints.maxWidth - 2 * gap - thirdCardPeek) / 2;
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: programs.length,
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            itemBuilder: (context, index) =>
+                _programCard(programs[index], width: cardWidth),
+          );
+        },
       ),
     );
   }
 
-  Widget _programCard(Program program) {
+  void _showAllPrograms() {
+    if (_programs.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: .9,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 10, 12),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Les programmes',
+                          style: TextStyle(
+                            color: _navy,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Fermer',
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const TvChapIcon(
+                          TvChapIcons.close,
+                          color: _navy,
+                          size: 19,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cardWidth = (constraints.maxWidth - 44) / 2;
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              mainAxisExtent: 240,
+                            ),
+                        itemCount: _programs.length,
+                        itemBuilder: (context, index) {
+                          final program = _programs[index];
+                          final channel = _firstOrNull(
+                            _channels.where((item) => item.id == program.channelId),
+                          );
+                          return _programCard(
+                            program,
+                            width: cardWidth,
+                            onTap: channel == null
+                                ? null
+                                : () {
+                                    Navigator.pop(sheetContext);
+                                    _showChannelDetails(channel);
+                                  },
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _programCard(
+    Program program, {
+    required double width,
+    VoidCallback? onTap,
+  }) {
     final linkedChannel = _firstOrNull(
       _channels.where((channel) => channel.id == program.channelId),
     );
     final logoUrl = program.channelLogoUrl?.trim() ?? '';
     return InkWell(
-      onTap: linkedChannel == null ? null : () => _showChannelDetails(linkedChannel),
+      onTap: onTap ??
+          (linkedChannel == null ? null : () => _showChannelDetails(linkedChannel)),
       borderRadius: BorderRadius.circular(13),
       child: Container(
-        width: 232,
+        width: width,
+        height: 240,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFFE8EDF6),
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: _line),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            SizedBox(
-              height: 132,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    _api.resolveMediaUrl(program.presentationImageUrl),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: const Color(0xFFE8EDF6),
-                      alignment: Alignment.center,
-                      child: const TvChapIcon(
-                        TvChapIcons.liveTv,
-                        color: _blue,
-                        size: 34,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    bottom: 7,
-                    child: Transform.rotate(
-                      angle: -.12,
-                      child: Container(
-                        width: 55,
-                        height: 43,
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x440C1B37),
-                              blurRadius: 8,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: logoUrl.isEmpty
-                            ? Text(
-                                program.channelName,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _navy,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              )
-                            : Image.network(
-                                _api.resolveMediaUrl(logoUrl),
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => Text(
-                                  program.channelName,
-                                  maxLines: 2,
-                                  textAlign: TextAlign.center,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: _navy,
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
+            Image.network(
+              _api.resolveMediaUrl(program.presentationImageUrl),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(
+                color: const Color(0xFFE8EDF6),
+                alignment: Alignment.center,
+                child: const TvChapIcon(
+                  TvChapIcons.liveTv,
+                  color: _blue,
+                  size: 34,
+                ),
               ),
             ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      program.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _navy,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+            Positioned(
+              left: 11,
+              bottom: 19,
+              child: Transform.rotate(
+                angle: -.12,
+                child: Container(
+                  width: 52,
+                  height: 40,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x440C1B37),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Expanded(
-                      child: Text(
-                        program.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 9,
-                          height: 1.25,
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: logoUrl.isEmpty
+                      ? const TvChapIcon(
+                          TvChapIcons.liveTv,
+                          color: _navy,
+                          size: 22,
+                        )
+                      : Image.network(
+                          _api.resolveMediaUrl(logoUrl),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const TvChapIcon(
+                            TvChapIcons.liveTv,
+                            color: _navy,
+                            size: 22,
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -2416,84 +2464,45 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     );
   }
 
-  Widget _banner() => Container(
-    height: 194,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(13),
-      gradient: const LinearGradient(
-        colors: [Color(0xFF0753AB), Color(0xFF03285F)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+  List<HeroSlideData> get _channelBannerSlides {
+    final channel = widget.channel;
+    final slides = <HeroSlideData>[];
+    final count = channel.bannerUrls.length < 3 ? channel.bannerUrls.length : 3;
+    for (var index = 0; index < count; index++) {
+      final imageUrl = channel.bannerUrls[index].trim();
+      if (imageUrl.isEmpty) continue;
+      final description = index < channel.bannerDescriptions.length
+          ? channel.bannerDescriptions[index].trim()
+          : '';
+      slides.add((
+        channel: channel,
+        bannerUrl: imageUrl,
+        logoUrl: null,
+        bannerDescription: description.isEmpty ? null : description,
+      ));
+    }
+    if (slides.isNotEmpty) return slides;
+    return [
+      (
+        channel: channel,
+        bannerUrl: null,
+        logoUrl: channel.logoUrl?.trim().isNotEmpty == true
+            ? channel.logoUrl!.trim()
+            : null,
+        bannerDescription: null,
       ),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Stack(
-      children: [
-        Positioned(
-          right: -18,
-          top: 8,
-          child: Container(
-            width: 178,
-            height: 178,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: .22),
-                width: 2,
-              ),
-              gradient: RadialGradient(
-                colors: [
-                  const Color(0xFF47B8FF).withValues(alpha: .34),
-                  const Color(0xFF104385).withValues(alpha: .08),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 10,
-          top: 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: widget.channel.isFree
-                  ? const Color(0xFFD8F5DF)
-                  : const Color(0xFFDCE8FF),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Text(
-              widget.channel.isFree ? 'Gratuite' : 'Payante',
-              style: const TextStyle(
-                color: _navy,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        Center(child: _detailLogo(widget.channel, height: 100, onDark: true)),
-        Positioned(
-          right: 10,
-          bottom: 10,
-          child: Material(
-            color: _navy.withValues(alpha: .72),
-            shape: const CircleBorder(
-              side: BorderSide(color: Colors.white, width: 2),
-            ),
-            child: IconButton(
-              tooltip: 'Regarder maintenant',
-              onPressed: _openPlayer,
-              icon: const TvChapIcon(
-                TvChapIcons.playFilled,
-                color: Colors.white,
-                size: 18,
-              ),
-              iconSize: 27,
-            ),
-          ),
-        ),
-      ],
-    ),
+    ];
+  }
+
+  Widget _banner() => HeroMirrorCarousel(
+    key: ValueKey('channel-hero-${widget.channel.id}'),
+    slides: _channelBannerSlides,
+    resolveMediaUrl: widget.resolveMediaUrl,
+    onTapSlide: (_) => _openPlayer(),
+    showChannelName: false,
+    showPlayButton: true,
+    showPageIndicators: false,
+    onPlay: _openPlayer,
   );
 
   Widget _detailLogo(
