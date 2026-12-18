@@ -93,7 +93,7 @@ docker compose --env-file infrastructure/.env.production \
   -f infrastructure/docker-compose.hub.yml ps
 docker compose --env-file infrastructure/.env.production \
   -f infrastructure/docker-compose.hub.yml logs --tail=100 api backoffice nginx
-curl -fsS http://127.0.0.1:8088/api/v1/health
+curl -fsS http://127.0.0.1:8089/api/v1/health
 ```
 
 Pour revenir à une version antérieure, pointez `IMAGE_TAG` sur le tag précédent et relancez `pull`, puis `up -d`. Cette opération ne restaure pas les données de base : une migration de schéma peut empêcher un retour applicatif simple. Sauvegardez et planifiez le retour de schéma séparément.

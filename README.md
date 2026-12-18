@@ -19,7 +19,7 @@ La voie recommandée construit les images sur le VPS :
 1. Installez Docker Engine et Docker Compose v2 sur Ubuntu.
 2. Faites pointer le DNS `A` de `tvchap.hifadih.net` vers le VPS, puis clonez ce dépôt sur le serveur.
 3. Copiez `infrastructure/.env.production.example` vers `infrastructure/.env.production`, puis configurez les secrets et le domaine.
-4. Configurez le DNS et un proxy TLS externe sur 80/443, qui relaie vers `127.0.0.1:8088`.
+4. Configurez le DNS et un proxy TLS externe sur 80/443, qui relaie vers `127.0.0.1:8089`.
 5. Depuis la racine du dépôt, lancez `./deploy.sh`.
 
 Le script démarre les services de données, attend PostgreSQL, applique les migrations Alembic, puis construit et démarre l'API, le backoffice et Nginx. Les procédures détaillées et la variante Docker Hub sont ici :

@@ -8,7 +8,7 @@ Ce guide décrit le déploiement manuel de TVChap sur un VPS Ubuntu avec Docker 
 Internet
   └── DNS du domaine TVChap
        └── Proxy TLS externe sur 80/443 (Apache ou Nginx de l'hôte)
-            └── HTTP 127.0.0.1:8088
+            └── HTTP 127.0.0.1:8089 → port 8088 du conteneur Nginx
                  └── Nginx conteneurisé
                       ├── /api/* → FastAPI (api:8000)
                       └── /*      → Next.js (backoffice:3000)
@@ -16,7 +16,7 @@ Internet
 
 Compose exécute PostgreSQL 17, Redis 7, MinIO (`ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z`), l'API FastAPI, le backoffice Next.js et Nginx. PostgreSQL, Redis et MinIO restent sur le réseau Docker et leurs ports ne sont pas publiés sur l'hôte. Les données sont stockées dans les volumes nommés `tvchap_postgres_data`, `tvchap_redis_data` et `tvchap_minio_data`.
 
-Le Nginx conteneurisé ne termine pas TLS. Le proxy installé sur le VPS doit recevoir HTTPS, gérer les certificats et relayer vers `http://127.0.0.1:8088`, en conservant `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`. Les WebSockets doivent être relayés pour Next.js. N'exposez pas directement le port 8088 à Internet.
+Le Nginx conteneurisé ne termine pas TLS. Le proxy installé sur le VPS doit recevoir HTTPS, gérer les certificats et relayer vers `http://127.0.0.1:8089`, en conservant `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`. Les WebSockets doivent être relayés pour Next.js. N'exposez pas directement le port 8089 à Internet.
 
 ## 2. Préparer le VPS et le dépôt
 
@@ -51,7 +51,7 @@ nano infrastructure/.env.production
 Renseignez les vraies valeurs, sans conserver les textes d'exemple :
 
 - `DOMAIN_NAME=tvchap.hifadih.net` : domaine public de TVChap.
-- `NGINX_BIND_IP=127.0.0.1` et `NGINX_PORT=8088` si le proxy TLS tourne sur le même VPS. Si le proxy se trouve ailleurs, choisissez une interface joignable et filtrez strictement le port avec le pare-feu.
+- `NGINX_BIND_IP=127.0.0.1` et `NGINX_PORT=8089` si le proxy TLS tourne sur le même VPS. Le port du conteneur reste 8088. Si le proxy se trouve ailleurs, choisissez une interface joignable et filtrez strictement le port avec le pare-feu.
 - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` et `REDIS_PASSWORD`.
 - `JWT_SECRET_KEY` : secret aléatoire d'au moins 32 caractères.
 - `MINIO_ROOT_USER` et `MINIO_ROOT_PASSWORD` : identifiants propres à cette installation, mot de passe d'au moins 24 caractères.
@@ -81,7 +81,7 @@ docker compose --env-file infrastructure/.env.production \
 docker compose --env-file infrastructure/.env.production \
   -f infrastructure/docker-compose.prod.yml logs --tail=100 api backoffice nginx
 
-curl -fsS http://127.0.0.1:8088/api/v1/health
+  curl -fsS http://127.0.0.1:8089/api/v1/health
 ```
 
 Vérifiez ensuite le domaine en HTTPS depuis un navigateur et depuis un client externe. Confirmez que `/` sert le backoffice et que `/api/v1/health` répond par le domaine public.

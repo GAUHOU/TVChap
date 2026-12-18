@@ -85,13 +85,13 @@ POSTGRES_USER=$(read_env_value POSTGRES_USER)
 POSTGRES_DB=$(read_env_value POSTGRES_DB)
 
 DOMAIN_NAME="${DOMAIN_NAME:-tvchap.hifadih.net}"
-NGINX_PORT="${NGINX_PORT:-8088}"
+NGINX_PORT="${NGINX_PORT:-8089}"
 POSTGRES_USER="${POSTGRES_USER:-tvchap}"
 POSTGRES_DB="${POSTGRES_DB:-tvchap_db}"
 
 echo -e "${GREEN}[OK] Configuration validée ($ENV_FILE).${NC}"
 echo -e "${BLUE}Domaine           : ${NC}$DOMAIN_NAME"
-echo -e "${BLUE}Port interne Nginx: ${NC}$NGINX_PORT (relayé par proxy TLS sur 80/443)"
+echo -e "${BLUE}Port hôte Nginx    : ${NC}$NGINX_PORT (port 8088 dans le conteneur, relayé par le proxy TLS)"
 
 # 3. Démarrage PostgreSQL & Redis et application stricte des migrations
 echo -e "${BLUE}[DB] Démarrage de PostgreSQL et Redis...${NC}"
