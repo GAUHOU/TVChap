@@ -46,6 +46,11 @@ class SubscriptionRead(BaseModel):
 
 class WatchSessionCreate(BaseModel):
     channel_id: UUID
+    guest_id: UUID | None = None
+
+
+class WatchSessionAction(BaseModel):
+    guest_id: UUID | None = None
 
 
 class WatchSessionRead(BaseModel):

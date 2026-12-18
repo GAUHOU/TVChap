@@ -46,4 +46,4 @@ fi
 say "$GREEN" "Lancement de TVChap sur $DEVICE_ID."
 say "$YELLOW" "Enregistrement dans VS Code : rechargement à chaud automatique. Terminal : touche r pour recharger, q pour quitter."
 cd "$MOBILE_DIR"
-exec flutter run -d "$DEVICE_ID" --dart-define-from-file="$ENV_FILE"
+exec flutter run -d "$DEVICE_ID"

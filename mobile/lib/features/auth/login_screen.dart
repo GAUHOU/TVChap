@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_icons.dart';
 import '../catalog/catalog_screen.dart';
 import 'auth_state.dart';
@@ -10,7 +11,9 @@ import 'forgot_password_screen.dart';
 import 'registration_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.returnToSubscriptions = false});
+
+  final bool returnToSubscriptions;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -66,7 +69,10 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
-          builder: (_) => CatalogScreen(phoneNumber: phoneNumber),
+          builder: (_) => CatalogScreen(
+            phoneNumber: phoneNumber,
+            openSubscriptionsOnStart: widget.returnToSubscriptions,
+          ),
         ),
         (_) => false,
       );
@@ -101,8 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: authNavy,
+      statusBarColor: tvchapPrimary,
+      systemNavigationBarColor: tvchapPrimary,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: Scaffold(

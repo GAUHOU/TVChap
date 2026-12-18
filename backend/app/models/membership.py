@@ -47,10 +47,14 @@ class Subscription(Base):
 
 class WatchSession(Base):
     __tablename__ = "watch_sessions"
-    __table_args__ = (CheckConstraint("access_type IN ('free', 'subscription', 'trial')", name="ck_watch_sessions_access_type"),)
+    __table_args__ = (
+        CheckConstraint("access_type IN ('free', 'subscription', 'trial')", name="ck_watch_sessions_access_type"),
+        CheckConstraint("num_nonnulls(user_id, guest_id) >= 1", name="ck_watch_sessions_single_owner"),
+    )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False)
+    user_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=True)
+    guest_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True), index=True)
     channel_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), ForeignKey("channels.id", ondelete="RESTRICT"), index=True, nullable=False)
     access_type: Mapped[str] = mapped_column(String(16), nullable=False)
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/ui/tvchap_colors.dart';
 import '../auth/auth_state.dart';
 import '../auth/login_screen.dart';
 import '../catalog/catalog_screen.dart';
@@ -51,9 +52,9 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: const Color(0xFF11264D),
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: tvchapPrimary,
+        systemNavigationBarColor: tvchapPrimary,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(

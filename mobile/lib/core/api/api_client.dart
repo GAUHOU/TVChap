@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-const _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+import '../config/app_config.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
@@ -16,11 +16,7 @@ class ApiException implements Exception {
 
 class ApiClient {
   ApiClient({HttpClient? httpClient})
-    : assert(
-        _apiBaseUrl != '',
-        'API_BASE_URL is missing. Set it in mobile/.env and launch with --dart-define-from-file=.env.',
-      ),
-      _httpClient = httpClient ?? HttpClient();
+    : _httpClient = httpClient ?? HttpClient();
 
   final HttpClient _httpClient;
 
@@ -28,7 +24,7 @@ class ApiClient {
     final source = Uri.tryParse(sourceUrl.trim());
     if (source == null) return sourceUrl;
 
-    final base = Uri.parse(_apiBaseUrl);
+    final base = Uri.parse(AppConfig.apiBaseUrl);
     final host = source.host.toLowerCase();
     final isLocalHost = const {
       'localhost',
@@ -59,7 +55,7 @@ class ApiClient {
     required Map<String, dynamic> body,
     String? bearerToken,
   }) async {
-    final base = Uri.parse(_apiBaseUrl);
+    final base = Uri.parse(AppConfig.apiBaseUrl);
     final uri = base.replace(
       path: '${base.path}/$path'.replaceAll(RegExp(r'/+'), '/'),
       queryParameters: base.queryParameters,
@@ -109,7 +105,7 @@ class ApiClient {
     Map<String, String?> query = const {},
     String? bearerToken,
   }) async {
-    final base = Uri.parse(_apiBaseUrl);
+    final base = Uri.parse(AppConfig.apiBaseUrl);
     final uri = base.replace(
       path: '${base.path}/$path'.replaceAll(RegExp(r'/+'), '/'),
       queryParameters: {
@@ -159,7 +155,7 @@ class ApiClient {
     required Map<String, dynamic> body,
     String? bearerToken,
   }) async {
-    final base = Uri.parse(_apiBaseUrl);
+    final base = Uri.parse(AppConfig.apiBaseUrl);
     final uri = base.replace(
       path: '${base.path}/$path'.replaceAll(RegExp(r'/+'), '/'),
       queryParameters: base.queryParameters,

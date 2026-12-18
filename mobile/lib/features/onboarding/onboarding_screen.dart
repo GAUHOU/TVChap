@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_icons.dart';
 import '../auth/login_screen.dart';
 import '../auth/auth_widgets.dart';
@@ -34,23 +35,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _setSystemUiStyle(_currentPage);
+      if (mounted) _setSystemUiStyle();
     });
   }
 
-  void _setSystemUiStyle(int pageIndex) {
-    final lightStatusIcons = pageIndex == 0;
+  void _setSystemUiStyle() {
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: lightStatusIcons
-            ? Brightness.light
-            : Brightness.dark,
-        statusBarBrightness: lightStatusIcons
-            ? Brightness.dark
-            : Brightness.light,
-        systemNavigationBarColor: Colors.white,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        statusBarColor: tvchapPrimary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: tvchapPrimary,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
   }
@@ -83,15 +79,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final page = _pages[_currentPage];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value:
-          (_currentPage == 0
-                  ? SystemUiOverlayStyle.light
-                  : SystemUiOverlayStyle.dark)
-              .copyWith(
-                statusBarColor: Colors.transparent,
-                systemNavigationBarColor: Colors.white,
-                systemNavigationBarIconBrightness: Brightness.dark,
-              ),
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: tvchapPrimary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: tvchapPrimary,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
       child: Scaffold(
         backgroundColor: Colors.white,
         body: Stack(
@@ -102,7 +96,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               itemCount: _pages.length,
               onPageChanged: (index) {
                 setState(() => _currentPage = index);
-                _setSystemUiStyle(index);
+                _setSystemUiStyle();
               },
               itemBuilder: (context, index) =>
                   Image.asset(_pages[index].image, fit: BoxFit.cover),

@@ -106,18 +106,16 @@ Pour générer un APK Android :
 
 ```bash
 cd mobile
-flutter build apk --release \
-  --dart-define-from-file=.env
+flutter build apk --release
 ```
 
 Pour générer un bundle Android destiné au Play Store :
 
 ```bash
-flutter build appbundle --release \
-  --dart-define-from-file=.env
+flutter build appbundle --release
 ```
 
-`mobile/lib/core/api/api_client.dart` lit `API_BASE_URL` comme valeur de compilation. `mobile/.env` est la source unique pour l'application mobile ; modifiez cette valeur une fois avant le lancement ou le build.
+L'application mobile charge automatiquement `API_BASE_URL` depuis `mobile/.env` au démarrage. Ce fichier est intégré comme ressource de l'application ; aucune option `--dart-define` n'est nécessaire au lancement ni à la compilation.
 
 ## Limites d'automatisation
 

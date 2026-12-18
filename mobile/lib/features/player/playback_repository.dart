@@ -1,5 +1,9 @@
 import '../../core/api/api_client.dart';
 
+Map<String, dynamic> _guestPayload(String? guestId) => guestId == null
+    ? <String, dynamic>{}
+    : <String, dynamic>{'guest_id': guestId};
+
 class PlaybackAccess {
   const PlaybackAccess({
     required this.sessionId,
@@ -35,11 +39,12 @@ class PlaybackRepository {
 
   Future<PlaybackAccess> createSession({
     required String channelId,
-    required String accessToken,
+    String? accessToken,
+    String? guestId,
   }) async {
     final response = await _api.post(
       'playback/sessions',
-      body: {'channel_id': channelId},
+      body: {'channel_id': channelId, ..._guestPayload(guestId)},
       bearerToken: accessToken,
     );
     return PlaybackAccess.fromJson(response as Map<String, dynamic>);
@@ -47,11 +52,12 @@ class PlaybackRepository {
 
   Future<PlaybackAccess> startSession({
     required String sessionId,
-    required String accessToken,
+    String? accessToken,
+    String? guestId,
   }) async {
     final response = await _api.post(
       'playback/sessions/$sessionId/start',
-      body: const {},
+      body: _guestPayload(guestId),
       bearerToken: accessToken,
     );
     return PlaybackAccess.fromJson(response as Map<String, dynamic>);
@@ -59,11 +65,12 @@ class PlaybackRepository {
 
   Future<PlaybackAccess> heartbeat({
     required String sessionId,
-    required String accessToken,
+    String? accessToken,
+    String? guestId,
   }) async {
     final response = await _api.post(
       'playback/sessions/$sessionId/heartbeat',
-      body: const {},
+      body: _guestPayload(guestId),
       bearerToken: accessToken,
     );
     return PlaybackAccess.fromJson(response as Map<String, dynamic>);
@@ -71,11 +78,12 @@ class PlaybackRepository {
 
   Future<void> endSession({
     required String sessionId,
-    required String accessToken,
+    String? accessToken,
+    String? guestId,
   }) async {
     await _api.post(
       'playback/sessions/$sessionId/end',
-      body: const {},
+      body: _guestPayload(guestId),
       bearerToken: accessToken,
     );
   }

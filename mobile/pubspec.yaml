@@ -63,6 +63,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - .env
     - assets/brand/tvchap-logo.png
     - assets/splash/splash.png
     - assets/onboarding/onboarding1.png
@@ -70,6 +71,8 @@ flutter:
     - assets/auth/connexion.png
     - assets/auth/inscription.png
     - assets/auth/mot_de_passe_oublie.png
+    - assets/paie/
+    - assets/paie/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

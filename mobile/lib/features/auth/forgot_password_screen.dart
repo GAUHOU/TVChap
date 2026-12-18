@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_icons.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
@@ -49,8 +50,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: authNavy,
+      statusBarColor: tvchapPrimary,
+      systemNavigationBarColor: tvchapPrimary,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: Scaffold(

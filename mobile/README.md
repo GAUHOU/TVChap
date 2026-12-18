@@ -10,7 +10,7 @@ Application Flutter Android/iOS. Le démarrage présente l'écran Splash puis le
 
 ## Configuration et lancement Android
 
-L'adresse de l'API est définie une seule fois dans [`mobile/.env`](.env). Modifiez `API_BASE_URL` dans ce fichier pour choisir l'API à utiliser ; VS Code, le script de lancement et les builds lisent tous cette même configuration.
+L'adresse de l'API est définie une seule fois dans [`mobile/.env`](.env), puis chargée automatiquement au démarrage. Modifiez `API_BASE_URL` dans ce fichier pour choisir l'API ; aucune option spéciale n'est nécessaire pour lancer ou compiler l'application.
 
 ```bash
 ./start-mobile.sh
@@ -18,7 +18,7 @@ L'adresse de l'API est définie une seule fois dans [`mobile/.env`](.env). Modif
 
 Depuis VS Code, sélectionnez **TVChap Android** dans le menu Exécuter et appuyez sur `F5`. Le téléphone physique doit pouvoir joindre l'adresse définie dans `mobile/.env`. Dans le terminal de `flutter run`, la touche `r` recharge le code et `q` quitte l'application.
 
-Pour un build, utilisez le même fichier depuis le répertoire `mobile` : `flutter build apk --release --dart-define-from-file=.env` ou `flutter build appbundle --release --dart-define-from-file=.env`.
+Pour un build, les commandes Flutter habituelles lisent aussi la même configuration : `flutter build apk --release` ou `flutter build appbundle --release`.
 
 Le rechargement à chaud est une fonction intégrée à Flutter : il fonctionne en mode debug. Les modifications Dart ordinaires se reflètent sans redémarrer l'application et conservent son état ; une modification Android/iOS native ou certaines modifications structurelles demandent un redémarrage complet.
 

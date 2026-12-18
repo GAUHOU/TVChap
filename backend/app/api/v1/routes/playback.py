@@ -3,10 +3,10 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_optional_current_user
 from app.core.config import settings
 from app.core.security import decrypt_stream_url
 from app.db.session import get_session
@@ -14,7 +14,12 @@ from app.models import Channel, Country, VideoSource
 from app.models.identity import User
 from app.models.membership import Subscription, SubscriptionStatus, WatchSession
 from app.models.platform import PlatformSetting, WatchHistory
-from app.schemas.membership import PlaybackAccessRead, WatchSessionCreate, WatchSessionRead
+from app.schemas.membership import (
+    PlaybackAccessRead,
+    WatchSessionAction,
+    WatchSessionCreate,
+    WatchSessionRead,
+)
 
 router = APIRouter(prefix="/playback", tags=["playback"])
 
@@ -39,7 +44,7 @@ async def active_stream(session: AsyncSession, channel_id: UUID) -> tuple[str, s
 
 
 async def record_watch_history(db: AsyncSession, watch_session: WatchSession, ended_at: datetime) -> None:
-    if watch_session.started_at is None:
+    if watch_session.started_at is None or watch_session.user_id is None:
         return
     exists = await db.scalar(select(WatchHistory.id).where(WatchHistory.watch_session_id == watch_session.id))
     if exists is not None:
@@ -57,12 +62,28 @@ async def record_watch_history(db: AsyncSession, watch_session: WatchSession, en
     )
 
 
+def session_owner_filter(current_user: User | None, guest_id: UUID | None):
+    if current_user is not None:
+        return WatchSession.user_id == current_user.id
+    if guest_id is not None:
+        return WatchSession.guest_id == guest_id
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Guest identifier required",
+    )
+
+
 @router.post("/sessions", response_model=PlaybackAccessRead, status_code=status.HTTP_201_CREATED)
 async def create_watch_session(
     payload: WatchSessionCreate,
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> PlaybackAccessRead:
+    if current_user is None and payload.guest_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Guest identifier required",
+        )
     channel = await session.scalar(
         select(Channel)
         .join(Channel.country)
@@ -73,23 +94,35 @@ async def create_watch_session(
     stream_url, stream_protocol = await active_stream(session, channel.id)
 
     now = datetime.now(UTC)
-    has_subscription = await session.scalar(
-        select(Subscription.id)
-        .where(
-            Subscription.user_id == current_user.id,
-            Subscription.status == SubscriptionStatus.ACTIVE,
-            Subscription.starts_at <= now,
-            Subscription.expires_at > now,
+    has_subscription = None
+    if current_user is not None:
+        has_subscription = await session.scalar(
+            select(Subscription.id)
+            .where(
+                Subscription.user_id == current_user.id,
+                Subscription.status == SubscriptionStatus.ACTIVE,
+                Subscription.starts_at <= now,
+                Subscription.expires_at > now,
+            )
+            .limit(1)
         )
-        .limit(1)
-    )
     access_type = "free" if channel.is_free else "subscription" if has_subscription else "trial"
     previous_trial: WatchSession | None = None
     if access_type == "trial":
+        owner_filter = (
+            or_(
+                WatchSession.user_id == current_user.id,
+                WatchSession.guest_id == payload.guest_id,
+            )
+            if current_user is not None and payload.guest_id is not None
+            else WatchSession.user_id == current_user.id
+            if current_user is not None
+            else WatchSession.guest_id == payload.guest_id
+        )
         previous_trial = await session.scalar(
             select(WatchSession)
             .where(
-                WatchSession.user_id == current_user.id,
+                owner_filter,
                 WatchSession.channel_id == channel.id,
                 WatchSession.access_type == "trial",
                 WatchSession.started_at.is_not(None),
@@ -98,7 +131,8 @@ async def create_watch_session(
             .limit(1)
         )
     watch_session = WatchSession(
-        user_id=current_user.id,
+        user_id=current_user.id if current_user is not None else None,
+        guest_id=payload.guest_id,
         channel_id=channel.id,
         access_type=access_type,
         started_at=now if previous_trial is not None else None,
@@ -137,13 +171,14 @@ async def create_watch_session(
 @router.post("/sessions/{session_id}/start", response_model=PlaybackAccessRead)
 async def start_watch_session(
     session_id: UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    payload: WatchSessionAction,
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> PlaybackAccessRead:
     watch_session = await db.scalar(
         select(WatchSession).where(
             WatchSession.id == session_id,
-            WatchSession.user_id == current_user.id,
+            session_owner_filter(current_user, payload.guest_id),
             WatchSession.ended_at.is_(None),
         )
     )
@@ -164,16 +199,18 @@ async def start_watch_session(
         await db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Channel is no longer available")
     if watch_session.started_at is None:
-        has_subscription = await db.scalar(
-            select(Subscription.id)
-            .where(
-                Subscription.user_id == current_user.id,
-                Subscription.status == SubscriptionStatus.ACTIVE,
-                Subscription.starts_at <= now,
-                Subscription.expires_at > now,
+        has_subscription = None
+        if current_user is not None:
+            has_subscription = await db.scalar(
+                select(Subscription.id)
+                .where(
+                    Subscription.user_id == current_user.id,
+                    Subscription.status == SubscriptionStatus.ACTIVE,
+                    Subscription.starts_at <= now,
+                    Subscription.expires_at > now,
+                )
+                .limit(1)
             )
-            .limit(1)
-        )
         if channel.is_free:
             watch_session.access_type = "free"
         elif has_subscription:
@@ -181,6 +218,8 @@ async def start_watch_session(
         else:
             watch_session.access_type = "trial"
     elif watch_session.access_type == "subscription":
+        if current_user is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Subscription required")
         entitled = await db.scalar(
             select(Subscription.id)
             .where(
@@ -217,14 +256,15 @@ async def start_watch_session(
 @router.post("/sessions/{session_id}/heartbeat", response_model=PlaybackAccessRead)
 async def playback_heartbeat(
     session_id: UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    payload: WatchSessionAction,
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> PlaybackAccessRead:
     now = datetime.now(UTC)
     watch_session = await db.scalar(
         select(WatchSession).where(
             WatchSession.id == session_id,
-            WatchSession.user_id == current_user.id,
+            session_owner_filter(current_user, payload.guest_id),
             WatchSession.ended_at.is_(None),
             WatchSession.started_at.is_not(None),
         )
@@ -232,6 +272,8 @@ async def playback_heartbeat(
     if watch_session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Playback session not found")
     if watch_session.access_type == "subscription":
+        if current_user is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Subscription required")
         entitled = await db.scalar(
             select(Subscription.id)
             .where(
@@ -263,13 +305,14 @@ async def playback_heartbeat(
 @router.post("/sessions/{session_id}/end", response_model=WatchSessionRead)
 async def end_watch_session(
     session_id: UUID,
-    current_user: Annotated[User, Depends(get_current_user)],
+    payload: WatchSessionAction,
+    current_user: Annotated[User | None, Depends(get_optional_current_user)],
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> WatchSession:
     watch_session = await db.scalar(
         select(WatchSession).where(
             WatchSession.id == session_id,
-            WatchSession.user_id == current_user.id,
+            session_owner_filter(current_user, payload.guest_id),
         )
     )
     if watch_session is None:

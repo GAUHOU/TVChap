@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -9,17 +10,47 @@ class AuthState {
 
   static final AuthState instance = AuthState._();
   static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(resetOnError: false, migrateOnAlgorithmChange: true),
+    aOptions: AndroidOptions(
+      resetOnError: false,
+      migrateOnAlgorithmChange: true,
+    ),
   );
   static const _accessKey = 'tvchap.access_token';
   static const _refreshKey = 'tvchap.refresh_token';
   static const _authenticatedBeforeKey = 'tvchap.authenticated_before';
+  static const _guestIdKey = 'tvchap.guest_id';
 
   String? accessToken;
   String? refreshToken;
   Map<String, dynamic>? currentUser;
   bool hasAuthenticatedBefore = false;
   bool sessionStorageUnavailable = false;
+
+  Future<String> ensureGuestId() async {
+    try {
+      final saved = await _storage.read(key: _guestIdKey);
+      if (saved != null && saved.isNotEmpty) return saved;
+      final guestId = _createGuestId();
+      await _storage.write(key: _guestIdKey, value: guestId);
+      return guestId;
+    } on Object {
+      // Use an in-memory id for this app session if secure storage is unavailable.
+      return _fallbackGuestId ??= _createGuestId();
+    }
+  }
+
+  String? _fallbackGuestId;
+
+  String _createGuestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((value) => value.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
 
   Future<bool> storeTokens(Map<String, dynamic> response) async {
     accessToken = response['access_token'] as String?;
@@ -109,11 +140,13 @@ class AuthState {
 
     final api = ApiClient();
     try {
-      final response = await api.post(
-        'auth/refresh',
-        body: {'refresh_token': token},
-        bearerToken: accessToken,
-      ) as Map<String, dynamic>;
+      final response =
+          await api.post(
+                'auth/refresh',
+                body: {'refresh_token': token},
+                bearerToken: accessToken,
+              )
+              as Map<String, dynamic>;
       await storeTokens(response);
       return accessToken;
     } on ApiException catch (error) {

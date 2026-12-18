@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_icons.dart';
 import '../../core/ui/tvchap_skeleton.dart';
 import '../auth/auth_state.dart';
+import '../auth/login_screen.dart';
 import '../catalog/catalog_models.dart';
 import 'playback_repository.dart';
 
@@ -21,12 +23,14 @@ class TvPlayerScreen extends StatefulWidget {
     required this.api,
     required this.isFavorite,
     required this.onFavoriteChanged,
+    required this.onOpenSubscriptions,
   });
 
   final Channel channel;
   final ApiClient api;
   final bool isFavorite;
   final ValueChanged<bool> onFavoriteChanged;
+  final VoidCallback onOpenSubscriptions;
 
   @override
   State<TvPlayerScreen> createState() => _TvPlayerScreenState();
@@ -41,6 +45,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
   Timer? _reconnectTimer;
   String? _sessionId;
   String? _accessToken;
+  String? _guestId;
   String? _error;
   String _accessType = '';
   String _quality = 'Automatique';
@@ -75,8 +80,8 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.black,
+        statusBarColor: tvchapPrimary,
+        systemNavigationBarColor: tvchapPrimary,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
@@ -88,24 +93,39 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     try {
       await AuthState.instance.restoreSession();
       final restoredToken = AuthState.instance.accessToken;
-      if (restoredToken == null || restoredToken.isEmpty) {
-        throw const ApiException('Connectez-vous pour regarder cette chaîne.');
-      }
-      var token = restoredToken;
+      final token =
+          AuthState.instance.hasAuthenticatedBefore &&
+              restoredToken != null &&
+              restoredToken.isNotEmpty
+          ? restoredToken
+          : null;
+      final guestId = await AuthState.instance.ensureGuestId();
+      _accessToken = token;
+      _guestId = guestId;
 
       PlaybackAccess created;
-      try {
+      if (token == null) {
         created = await _playback.createSession(
           channelId: widget.channel.id,
-          accessToken: token,
+          guestId: guestId,
         );
-      } on ApiException catch (error) {
-        if (error.statusCode != 401) rethrow;
-        token = await _renewPlaybackToken();
-        created = await _playback.createSession(
-          channelId: widget.channel.id,
-          accessToken: token,
-        );
+      } else {
+        try {
+          created = await _playback.createSession(
+            channelId: widget.channel.id,
+            accessToken: token,
+            guestId: guestId,
+          );
+        } on ApiException catch (error) {
+          if (error.statusCode != 401) rethrow;
+          final renewed = await _renewPlaybackToken();
+          _accessToken = renewed;
+          created = await _playback.createSession(
+            channelId: widget.channel.id,
+            accessToken: renewed,
+            guestId: guestId,
+          );
+        }
       }
       _sessionId = created.sessionId;
 
@@ -114,20 +134,30 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       final streamInitialization = _initializeStream(created.streamUrl);
 
       PlaybackAccess started;
-      try {
+      final currentToken = _accessToken;
+      if (currentToken == null) {
         started = await _playback.startSession(
           sessionId: created.sessionId,
-          accessToken: token,
+          guestId: guestId,
         );
-      } on ApiException catch (error) {
-        if (error.statusCode != 401) rethrow;
-        token = await _renewPlaybackToken();
-        started = await _playback.startSession(
-          sessionId: created.sessionId,
-          accessToken: token,
-        );
+      } else {
+        try {
+          started = await _playback.startSession(
+            sessionId: created.sessionId,
+            accessToken: currentToken,
+            guestId: guestId,
+          );
+        } on ApiException catch (error) {
+          if (error.statusCode != 401) rethrow;
+          final renewed = await _renewPlaybackToken();
+          _accessToken = renewed;
+          started = await _playback.startSession(
+            sessionId: created.sessionId,
+            accessToken: renewed,
+            guestId: guestId,
+          );
+        }
       }
-      _accessToken = token;
       if (!mounted) return;
       setState(() {
         _accessType = started.accessType;
@@ -259,12 +289,14 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
       final token = _accessToken;
+      final guestId = _guestId;
       final id = _sessionId;
-      if (token == null || id == null || !mounted) return;
+      if ((token == null && guestId == null) || id == null || !mounted) return;
       try {
         final access = await _playback.heartbeat(
           sessionId: id,
           accessToken: token,
+          guestId: guestId,
         );
         if (access.trialDurationSeconds != null && mounted) {
           setState(() => _secondsRemaining = access.trialDurationSeconds);
@@ -321,10 +353,15 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
 
   Future<void> _endSession() async {
     final token = _accessToken;
+    final guestId = _guestId;
     final id = _sessionId;
-    if (token == null || id == null) return;
+    if ((token == null && guestId == null) || id == null) return;
     try {
-      await _playback.endSession(sessionId: id, accessToken: token);
+      await _playback.endSession(
+        sessionId: id,
+        accessToken: token,
+        guestId: guestId,
+      );
     } on Object {
       // L’écran peut être fermé même si le réseau est coupé.
     }
@@ -341,8 +378,16 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     });
   }
 
-  void _revealControls() {
-    if (!_showControls) setState(() => _showControls = true);
+  void _toggleControlsFromTap() {
+    _controlsTimer?.cancel();
+    if (_showControls) {
+      setState(() {
+        _showControls = false;
+        _showQualityPanel = false;
+      });
+      return;
+    }
+    setState(() => _showControls = true);
     _scheduleControlsHide();
   }
 
@@ -356,6 +401,13 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     _controller?.dispose();
     _endSession();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: tvchapPrimary,
+        systemNavigationBarColor: tvchapPrimary,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
     SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
     super.dispose();
   }
@@ -434,8 +486,9 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     ),
   );
 
-  Widget _buildPortraitVideo() => Listener(
-    onPointerDown: (_) => _revealControls(),
+  Widget _buildPortraitVideo() => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: _toggleControlsFromTap,
     child: AspectRatio(
       aspectRatio: 16 / 9,
       child: ClipRRect(
@@ -681,8 +734,9 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     ),
   );
 
-  Widget _buildVideoArea() => Listener(
-    onPointerDown: (_) => _revealControls(),
+  Widget _buildVideoArea() => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: _toggleControlsFromTap,
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -703,7 +757,6 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
             ),
           ),
           _buildTopControls(),
-          if (_showQualityPanel) _buildQualityPanel(),
           if (_accessType == 'trial' && _secondsRemaining != null)
             _buildTrialCard(),
           _buildTransportControls(),
@@ -712,6 +765,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
             _buildErrorOverlay(),
         ],
         if (_trialEnded) _buildTrialEndedOverlay(),
+        if (_showControls && _showQualityPanel) _buildQualityPanel(),
       ],
     ),
   );
@@ -958,18 +1012,21 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     bottom: 7,
     child: Column(
       children: [
-        SizedBox(
-          height: 22,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2,
-              activeTrackColor: _playerRed,
-              inactiveTrackColor: Colors.white54,
-              thumbColor: Colors.white,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: SliderComponentShape.noOverlay,
+        Transform.translate(
+          offset: const Offset(0, 6),
+          child: SizedBox(
+            height: 12,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                activeTrackColor: _playerRed,
+                inactiveTrackColor: Colors.white54,
+                thumbColor: Colors.white,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                overlayShape: SliderComponentShape.noOverlay,
+              ),
+              child: Slider(value: _progressValue(), onChanged: _seek),
             ),
-            child: Slider(value: _progressValue(), onChanged: _seek),
           ),
         ),
         LayoutBuilder(
@@ -1166,7 +1223,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
             ),
             const SizedBox(height: 13),
             FilledButton(
-              onPressed: () => Navigator.maybePop(context),
+              onPressed: _openSubscriptions,
               child: const Text('Voir les abonnements'),
             ),
           ],
@@ -1174,6 +1231,20 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       ),
     ),
   );
+
+  Future<void> _openSubscriptions() async {
+    final hasSession = await AuthState.instance.restoreSession();
+    if (!mounted) return;
+    if (hasSession && AuthState.instance.accessToken != null) {
+      widget.onOpenSubscriptions();
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const LoginScreen(returnToSubscriptions: true),
+      ),
+    );
+  }
 
   Widget _buildPortraitFooter() => Container(
     height: 62,
