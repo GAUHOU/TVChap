@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 class SignupRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=5, max_length=128)
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
     phone_number: str | None = Field(default=None, min_length=8, max_length=32)
 

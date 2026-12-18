@@ -328,6 +328,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: EdgeInsets.only(top: 8, bottom: 20),
                   child: ProfileSkeleton(),
                 )
+              else if (_user == null && _token == null)
+                _guestProfileCard()
               else if (_error != null)
                 _errorCard(_error!, onRetry: _loadProfile)
               else ...[
@@ -416,6 +418,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     ],
+  );
+
+  Widget _guestProfileCard() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _profileLine),
+    ),
+    child: Column(
+      children: [
+        const CircleAvatar(
+          radius: 27,
+          backgroundColor: _profilePale,
+          child: TvChapIcon(TvChapIcons.user, color: _profileBlue, size: 25),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Vous naviguez en invité',
+          style: TextStyle(
+            color: _profileNavy,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Connectez-vous pour accéder à votre profil, vos favoris et votre historique.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _profileMuted, fontSize: 12, height: 1.45),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          height: 44,
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: _profileBlue,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+              ),
+            ),
+            child: const Text('Se connecter'),
+          ),
+        ),
+      ],
+    ),
   );
 
   Widget _userCard() {

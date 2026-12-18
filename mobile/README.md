@@ -8,30 +8,17 @@ Application Flutter Android/iOS. Le démarrage présente l'écran Splash puis le
 - Backend TVChap démarré sur le port 8000.
 - Un émulateur Android ou un simulateur iOS.
 
-## Lancer sur Android
+## Configuration et lancement Android
 
-L'URL par défaut vise l'émulateur Android (`10.0.2.2` pointe vers la machine hôte) :
+L'adresse de l'API est définie une seule fois dans [`mobile/.env`](.env). Modifiez `API_BASE_URL` dans ce fichier pour choisir l'API à utiliser ; VS Code, le script de lancement et les builds lisent tous cette même configuration.
 
 ```bash
 ./start-mobile.sh
 ```
 
-Depuis VS Code, vous pouvez aussi sélectionner **TVChap Android (émulateur)** dans le menu Exécuter et appuyer sur `F5`. Le rechargement à chaud est activé à l'enregistrement pour ce workspace. Dans le terminal de `flutter run`, la touche `r` recharge le code et `q` quitte l'application.
+Depuis VS Code, sélectionnez **TVChap Android** dans le menu Exécuter et appuyez sur `F5`. Le téléphone physique doit pouvoir joindre l'adresse définie dans `mobile/.env`. Dans le terminal de `flutter run`, la touche `r` recharge le code et `q` quitte l'application.
 
-Pour un appareil physique, configurez l'adresse IP locale de l'ordinateur qui exécute l'API :
-
-```bash
-cd mobile
-flutter run --dart-define=API_BASE_URL=http://ADRESSE_IP_DU_PC:8000/api/v1
-```
-
-Ou avec le lanceur du projet :
-
-```bash
-TVCHAP_API_BASE_URL=http://ADRESSE_IP_DU_PC:8000/api/v1 ./start-mobile.sh
-```
-
-Le backend doit alors écouter sur une interface accessible depuis le téléphone et autoriser les connexions du réseau local. Pour la production, fournissez l'URL HTTPS de l'API avec `--dart-define=API_BASE_URL=...`.
+Pour un build, utilisez le même fichier depuis le répertoire `mobile` : `flutter build apk --release --dart-define-from-file=.env` ou `flutter build appbundle --release --dart-define-from-file=.env`.
 
 Le rechargement à chaud est une fonction intégrée à Flutter : il fonctionne en mode debug. Les modifications Dart ordinaires se reflètent sans redémarrer l'application et conservent son état ; une modification Android/iOS native ou certaines modifications structurelles demandent un redémarrage complet.
 

@@ -17,10 +17,10 @@ async def create_first_superadmin() -> None:
             raise SystemExit("An active superadmin already exists. Use the admin management workflow.")
 
         email = input("Superadmin email: ").strip().lower()
-        password = getpass("Password (12 characters minimum): ")
+        password = getpass("Password (5 characters minimum): ")
         confirmation = getpass("Confirm password: ")
-        if len(password) < 12:
-            raise SystemExit("Password must contain at least 12 characters.")
+        if len(password) < 5:
+            raise SystemExit("Password must contain at least 5 characters.")
         if password != confirmation:
             raise SystemExit("Passwords do not match.")
         if not email or "@" not in email:

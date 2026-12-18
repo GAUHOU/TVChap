@@ -89,6 +89,15 @@ class _LoginScreenState extends State<LoginScreen> {
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => const ForgotPasswordScreen()));
 
+  Future<void> _continueAsGuest() async {
+    await AuthState.instance.clearTokens();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(builder: (_) => const CatalogScreen()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
@@ -98,6 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
     child: Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -105,11 +115,13 @@ class _LoginScreenState extends State<LoginScreen> {
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
                   24,
                   constraints.maxHeight * .335,
                   24,
-                  12,
+                  MediaQuery.viewInsetsOf(context).bottom + 12,
                 ),
                 child: Form(
                   key: _formKey,
@@ -242,6 +254,30 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: TextButton.icon(
+                          onPressed: _continueAsGuest,
+                          icon: const TvChapIcon(
+                            TvChapIcons.arrowForward,
+                            color: authBlue,
+                            size: 18,
+                          ),
+                          label: const Text('Continuer sans compte'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: authBlue,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ],

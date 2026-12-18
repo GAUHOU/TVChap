@@ -81,7 +81,7 @@ docker compose --env-file infrastructure/.env.production \
 docker compose --env-file infrastructure/.env.production \
   -f infrastructure/docker-compose.prod.yml logs --tail=100 api backoffice nginx
 
-  curl -fsS http://127.0.0.1:8089/api/v1/health
+curl -fsS http://127.0.0.1:8089/api/v1/health
 ```
 
 Vérifiez ensuite le domaine en HTTPS depuis un navigateur et depuis un client externe. Confirmez que `/` sert le backoffice et que `/api/v1/health` répond par le domaine public.
@@ -97,6 +97,27 @@ Le dépôt fournit un script de sauvegarde de base, mais ne configure pas une pl
 ## 7. Variante avec Docker Hub
 
 Utilisez cette variante si vous souhaitez construire les images hors du VPS et publier des versions au registre. Suivez [le guide Docker Hub](GUIDE_DOCKER_HUB_ET_DEPLOIEMENT.md). Elle n'est pas lancée automatiquement par `deploy.sh` ni par GitHub Actions.
+
+## 8. Configurer et compiler l'application mobile pour la production
+
+L'adresse de l'API mobile est définie dans `mobile/.env`. Vérifiez que `API_BASE_URL` contient l'adresse HTTPS publique voulue avant de compiler. Le mobile ne doit pas utiliser `localhost`, l'adresse locale du téléphone ou le port interne du VPS.
+
+Pour générer un APK Android :
+
+```bash
+cd mobile
+flutter build apk --release \
+  --dart-define-from-file=.env
+```
+
+Pour générer un bundle Android destiné au Play Store :
+
+```bash
+flutter build appbundle --release \
+  --dart-define-from-file=.env
+```
+
+`mobile/lib/core/api/api_client.dart` lit `API_BASE_URL` comme valeur de compilation. `mobile/.env` est la source unique pour l'application mobile ; modifiez cette valeur une fois avant le lancement ou le build.
 
 ## Limites d'automatisation
 

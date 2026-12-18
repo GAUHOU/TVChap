@@ -42,8 +42,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Future<void> _register() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) {
-      showAuthMessage(context, 'Vérifiez les informations saisies.');
+    final validationMessage = _firstValidationMessage();
+    if (validationMessage != null) {
+      _formKey.currentState!.validate();
+      showAuthMessage(context, validationMessage);
       return;
     }
     if (!_acceptedTerms) {
@@ -92,6 +94,24 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  String? _firstValidationMessage() {
+    if (_name.text.trim().isEmpty) {
+      return 'Saisissez votre nom complet.';
+    }
+    final phoneDigits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    if (phoneDigits.length < 8) {
+      return 'Le numéro de téléphone doit comporter au moins 8 chiffres.';
+    }
+    final email = _email.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return 'Saisissez une adresse e-mail valide.';
+    }
+    if (_password.text.length < 5) {
+      return 'Le mot de passe doit contenir au moins 5 caractères.';
+    }
+    return null;
   }
 
   String? _required(String? value, String message) =>
@@ -204,6 +224,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     ),
     child: Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -214,11 +235,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 children: [
                   Positioned.fill(
                     child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.fromLTRB(
                         24,
                         constraints.maxHeight * .32,
                         24,
-                        12,
+                        MediaQuery.viewInsetsOf(context).bottom + 12,
                       ),
                       child: Form(
                         key: _formKey,
@@ -299,8 +322,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               ),
                               textInputAction: TextInputAction.next,
                               validator: (value) =>
-                                  (value == null || value.length < 12)
-                                  ? 'Utilisez au moins 12 caractères'
+                                  (value == null || value.length < 5)
+                                  ? 'Utilisez au moins 5 caractères'
                                   : null,
                             ),
                             const SizedBox(height: 8),

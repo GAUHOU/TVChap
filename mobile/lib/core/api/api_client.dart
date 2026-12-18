@@ -2,10 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-const _apiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://10.0.2.2:8000/api/v1',
-);
+const _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
@@ -19,7 +16,11 @@ class ApiException implements Exception {
 
 class ApiClient {
   ApiClient({HttpClient? httpClient})
-    : _httpClient = httpClient ?? HttpClient();
+    : assert(
+        _apiBaseUrl != '',
+        'API_BASE_URL is missing. Set it in mobile/.env and launch with --dart-define-from-file=.env.',
+      ),
+      _httpClient = httpClient ?? HttpClient();
 
   final HttpClient _httpClient;
 

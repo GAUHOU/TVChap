@@ -12,6 +12,7 @@ infrastructure/.env.production
 **/.env.*
 !**/.env.example
 !**/.env.*.example
+!mobile/.env
 
 # Generated dependencies, caches, and build outputs.
 **/.venv/

@@ -149,6 +149,7 @@ class AuthField extends StatelessWidget {
                 height: 49,
                 child: Align(
                   alignment: Alignment.centerLeft,
+                  widthFactor: 1,
                   child: prefixWidget,
                 ),
               ),
