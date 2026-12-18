@@ -14,7 +14,7 @@ Internet
                       └── /*      → Next.js (backoffice:3000)
 ```
 
-Compose exécute PostgreSQL 17, Redis 7, MinIO, l'API FastAPI, le backoffice Next.js et Nginx. PostgreSQL, Redis et MinIO restent sur le réseau Docker et leurs ports ne sont pas publiés sur l'hôte. Les données sont stockées dans les volumes nommés `tvchap_postgres_data`, `tvchap_redis_data` et `tvchap_minio_data`.
+Compose exécute PostgreSQL 17, Redis 7, MinIO (`ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z`), l'API FastAPI, le backoffice Next.js et Nginx. PostgreSQL, Redis et MinIO restent sur le réseau Docker et leurs ports ne sont pas publiés sur l'hôte. Les données sont stockées dans les volumes nommés `tvchap_postgres_data`, `tvchap_redis_data` et `tvchap_minio_data`.
 
 Le Nginx conteneurisé ne termine pas TLS. Le proxy installé sur le VPS doit recevoir HTTPS, gérer les certificats et relayer vers `http://127.0.0.1:8088`, en conservant `Host`, `X-Forwarded-Proto` et `X-Forwarded-For`. Les WebSockets doivent être relayés pour Next.js. N'exposez pas directement le port 8088 à Internet.
 
