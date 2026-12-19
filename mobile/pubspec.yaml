@@ -65,6 +65,7 @@ flutter:
   assets:
     - .env
     - assets/brand/tvchap-logo.png
+    - assets/brand/tvchap-logo-white.png
     - assets/splash/splash.png
     - assets/onboarding/onboarding1.png
     - assets/onboarding/onboarding2.png

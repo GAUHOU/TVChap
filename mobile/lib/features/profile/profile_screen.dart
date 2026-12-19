@@ -1128,77 +1128,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (active == null)
           _subscriptionEmptyHero()
         else
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: _profilePale,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    const CircleAvatar(
-                      radius: 34,
-                      backgroundColor: Color(0xFFD8F5DF),
-                      child: TvChapIcon(
-                        TvChapIcons.check,
-                        color: Color(0xFF139447),
-                        size: 34,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Abonnement actif',
-                            style: TextStyle(
-                              color: _profileNavy,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            activePlan?['name'] as String? ?? 'Formule active',
-                            style: const TextStyle(
-                              color: _profileNavy,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Expire le : ${_formatDate(active['expires_at'] as String?)}',
-                            style: const TextStyle(
-                              color: _profileNavy,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: FilledButton(
-                    onPressed: _showPlanOptions,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _profileBlue,
-                    ),
-                    child: const Text('Renouveler mon abonnement'),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _activeSubscriptionHero(active, activePlan),
         if (active != null) ...[
           const SizedBox(height: 10),
           _remainingSubscriptionCard(active['expires_at'] as String?),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.icon(
+              onPressed: _showPlanOptions,
+              icon: const TvChapIcon(
+                TvChapIcons.refresh,
+                color: Colors.white,
+                size: 19,
+              ),
+              label: const Text('Renouveler mon abonnement'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _profileBlue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Détails de l’abonnement',
+            style: TextStyle(
+              color: _profileNavy,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _subscriptionDetails(active, activePlan),
         ],
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -1252,6 +1216,171 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     );
   }
+
+  Widget _activeSubscriptionHero(
+    Map<String, dynamic> subscription,
+    Map<String, dynamic>? plan,
+  ) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: _profilePale,
+      borderRadius: BorderRadius.circular(15),
+    ),
+    child: Row(
+      children: [
+        const CircleAvatar(
+          radius: 33,
+          backgroundColor: Color(0xFFD8F5DF),
+          child: TvChapIcon(
+            TvChapIcons.crown,
+            color: Color(0xFF139447),
+            size: 31,
+          ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF70E99A),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Abonnement actif',
+                  style: TextStyle(
+                    color: Color(0xFF064A2A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                plan?['name'] as String? ?? 'Formule active',
+                style: const TextStyle(
+                  color: _profileNavy,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
+                style: const TextStyle(
+                  color: _profileNavy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const TvChapIcon(
+                    TvChapIcons.calendar,
+                    color: _profileNavy,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Expire le : ${_formatDate(subscription['expires_at'] as String?)}',
+                      style: const TextStyle(color: _profileNavy, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _subscriptionDetails(
+    Map<String, dynamic> subscription,
+    Map<String, dynamic>? plan,
+  ) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 13),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: _profileLine),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      children: [
+        _subscriptionDetailRow(
+          'Formule',
+          plan?['name'] as String? ?? 'TVChap',
+          TvChapIcons.wallet,
+        ),
+        _subscriptionDetailRow(
+          'Prix du forfait',
+          '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
+          TvChapIcons.creditCard,
+        ),
+        _subscriptionDetailRow(
+          'Date d’activation',
+          _formatDate(subscription['starts_at'] as String?),
+          TvChapIcons.calendar,
+        ),
+        _subscriptionDetailRow(
+          'Date d’expiration',
+          _formatDate(subscription['expires_at'] as String?),
+          TvChapIcons.calendar,
+        ),
+        _subscriptionDetailRow(
+          'Statut',
+          _localizedStatus(subscription['status'] as String? ?? 'active'),
+          TvChapIcons.check,
+          isLast: true,
+        ),
+      ],
+    ),
+  );
+
+  Widget _subscriptionDetailRow(
+    String label,
+    String value,
+    TvChapIcons icon, {
+    bool isLast = false,
+  }) => Container(
+    constraints: const BoxConstraints(minHeight: 42),
+    decoration: BoxDecoration(
+      border: isLast
+          ? null
+          : const Border(bottom: BorderSide(color: _profileLine)),
+    ),
+    child: Row(
+      children: [
+        TvChapIcon(icon, color: _profileNavy, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: _profileNavy, fontSize: 13),
+          ),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: _profileNavy,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _subscriptionEmptyHero() => Container(
     padding: const EdgeInsets.all(17),
@@ -1333,6 +1462,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             fontWeight: FontWeight.w800,
           ),
         ),
+        const SizedBox(width: 8),
+        const TvChapIcon(
+          TvChapIcons.chevronRight,
+          color: _profileNavy,
+          size: 18,
+        ),
       ],
     ),
   );
@@ -1368,58 +1503,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
     children: [
       Expanded(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
           children: [
             Container(
-              height: 116,
-              padding: const EdgeInsets.all(14),
+              height: 130,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [_profileBlue, _profileNavy],
+                  colors: [
+                    Color(0xFF1D4F99),
+                    Color(0xFF123D7D),
+                    Color(0xFF0B285C),
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Image.asset('assets/brand/tvchap-logo.png', height: 36),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Un accès simple, rapide et économique à vos chaînes préférées !',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Positioned(
+                    right: 0,
+                    child: Container(
+                      width: 66,
+                      height: 66,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .1),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .12),
+                        ),
+                      ),
+                      child: Center(
+                        child: TvChapIcon(
+                          TvChapIcons.playFilled,
+                          color: Colors.white.withValues(alpha: .32),
+                          size: 36,
+                        ),
+                      ),
                     ),
+                  ),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/brand/tvchap-logo-white.png',
+                        height: 64,
+                        width: 145,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(height: 1),
+                      const Text(
+                        'Un accès simple, rapide et économique\nà vos chaînes préférées !',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          height: 1.08,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
             const Text(
               'Nos forfaits',
               style: TextStyle(
                 color: _profileNavy,
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 8),
-            Container(
-              margin: const EdgeInsets.only(bottom: 9),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF7E5),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: const Text(
-                'Les tarifs affichés sont indicatifs et seront confirmés avant tout paiement.',
-                style: TextStyle(color: Color(0xFF795600), fontSize: 11),
-              ),
-            ),
             ..._plans.map(_planOptionTile),
           ],
         ),
@@ -1430,7 +1591,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onPressed: _selectedPlan == null
             ? null
             : () => setState(() {
-                _selectedPaymentMethod = null;
+                _selectedPaymentMethod ??= _paymentProviders.first['code'];
                 _page = _ProfilePage.payment;
               }),
       ),
@@ -1439,19 +1600,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _planOptionTile(Map<String, dynamic> plan) {
     final selected = _selectedPlan?['id'] == plan['id'];
+    final isMini = (plan['slug'] as String? ?? '') == 'mini';
     final duration = plan['duration_seconds'] is num
         ? (plan['duration_seconds'] as num).toInt()
         : 0;
     final days = duration ~/ (24 * 3600);
-    final durationLabel = duration < 24 * 3600
+    final durationLabel = duration < 2 * 24 * 3600
         ? '${duration ~/ 3600} heures'
         : '$days ${days == 1 ? 'jour' : 'jours'}';
     return InkWell(
       onTap: () => setState(() => _selectedPlan = plan),
       borderRadius: BorderRadius.circular(11),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 7),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(11),
@@ -1481,34 +1643,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    plan['name'] as String? ?? 'Forfait TVChap',
-                    style: const TextStyle(
-                      color: _profileNavy,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          plan['name'] as String? ?? 'Forfait TVChap',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _profileNavy,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   Text(
                     durationLabel,
-                    style: const TextStyle(color: _profileMuted, fontSize: 12),
+                    style: const TextStyle(color: _profileMuted, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            Text(
-              '${_formatAmount(plan['price_amount'])} ${_currencyLabel(plan['currency'])}',
-              style: const TextStyle(
-                color: _profileNavy,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(width: 8),
-            TvChapIcon(
-              selected ? TvChapIcons.radioChecked : TvChapIcons.radioOff,
-              size: 20,
-              color: selected ? _profileBlue : _profileMuted,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (isMini)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _profileBlue,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'Le plus rapide',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${_formatAmount(plan['price_amount'])} ${_currencyLabel(plan['currency'])}',
+                      style: const TextStyle(
+                        color: _profileNavy,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TvChapIcon(
+                      selected
+                          ? TvChapIcons.radioChecked
+                          : TvChapIcons.radioOff,
+                      size: 20,
+                      color: selected ? _profileBlue : _profileMuted,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
@@ -1536,19 +1737,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ..._paymentProviders.map(_paymentProviderTile),
             const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
                 color: const Color(0xFFEAF1FF),
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(15),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  TvChapIcon(TvChapIcons.lock, color: _profileBlue, size: 25),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: _profileBlue,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: const TvChapIcon(
+                      TvChapIcons.lock,
+                      color: Colors.white,
+                      size: 23,
+                    ),
+                  ),
                   SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      'Votre abonnement ne sera activé qu’après confirmation du prestataire.',
-                      style: TextStyle(color: _profileNavy, fontSize: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Paiement sécurisé',
+                          style: TextStyle(
+                            color: _profileNavy,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'L’abonnement sera activé après confirmation effective du prestataire.',
+                          style: TextStyle(color: _profileNavy, fontSize: 11),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -1640,7 +1868,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final duration = plan?['duration_seconds'];
     if (duration is! num) return '';
     final seconds = duration.toInt();
-    if (seconds < 24 * 3600) return '${seconds ~/ 3600}h';
+    if (seconds < 2 * 24 * 3600) return '${seconds ~/ 3600}h';
     return '${seconds ~/ (24 * 3600)}j';
   }
 
@@ -1731,183 +1959,248 @@ class _ProfileScreenState extends State<ProfileScreen> {
           )
         : Image.asset(asset, width: 60, height: 60, fit: BoxFit.contain);
     final plan = _selectedPlan;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return Column(
       children: [
-        Row(
-          children: [
-            logo,
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            children: [
+              Row(
                 children: [
-                  Text(
-                    provider?['name'] ?? 'Paiement',
-                    style: const TextStyle(
-                      color: _profileNavy,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                  Container(
+                    width: 62,
+                    height: 62,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x120C1B37),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
                     ),
+                    child: Center(child: logo),
                   ),
-                  const Text(
-                    'Paiement rapide et sécurisé',
-                    style: TextStyle(color: _profileNavy, fontSize: 13),
-                  ),
-                  Text(
-                    'via ${provider?['name'] ?? 'ce moyen de paiement'}.',
-                    style: const TextStyle(color: _profileNavy, fontSize: 12),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          provider?['name'] ?? 'Paiement',
+                          style: const TextStyle(
+                            color: _profileNavy,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Text(
+                          'Paiement rapide et sécurisé',
+                          style: TextStyle(color: _profileNavy, fontSize: 12),
+                        ),
+                        Text(
+                          'via ${provider?['name'] ?? 'ce moyen de paiement'}.',
+                          style: const TextStyle(
+                            color: _profileNavy,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: _profilePale,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Column(
-            children: [
-              const Text(
-                'Montant à payer',
-                style: TextStyle(color: _profileNavy, fontSize: 13),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _profilePale,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Montant à payer',
+                      style: TextStyle(color: _profileNavy, fontSize: 12),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
+                      style: const TextStyle(
+                        color: _profileNavy,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _smallPill(
+                      'Forfait : ${plan?['name'] ?? 'TVChap'} (${_planDurationShort(plan)})',
+                      TvChapIcons.calendar,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
-                style: const TextStyle(
+              const SizedBox(height: 14),
+              const Text(
+                'Étapes de paiement',
+                style: TextStyle(
                   color: _profileNavy,
-                  fontSize: 25,
+                  fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 10),
-              _smallPill(
-                'Forfait : ${plan?['name'] ?? 'TVChap'} (${_planDurationShort(plan)})',
-                TvChapIcons.calendar,
+              _paymentStep(
+                '1',
+                'Lancez la demande de paiement',
+                'Le parcours du prestataire sera ouvert dès que son service sera connecté.',
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Étapes de paiement',
-          style: TextStyle(
-            color: _profileNavy,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _paymentStep(
-          '1',
-          'Lancez la demande de paiement',
-          'Le parcours sécurisé du prestataire sera ouvert lorsqu’il sera configuré.',
-        ),
-        _paymentStep(
-          '2',
-          'Validez auprès du prestataire',
-          'Confirmez le montant dans l’application ou le menu officiel de votre opérateur.',
-        ),
-        _paymentStep(
-          '3',
-          'Confirmez le paiement',
-          'Ne saisissez jamais votre code PIN Mobile Money dans TVChap.',
-        ),
-        _paymentStep(
-          '4',
-          'Attendez la confirmation',
-          'L’abonnement sera activé uniquement après confirmation effective.',
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF6E4),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: const Row(
-            children: [
-              TvChapIcon(TvChapIcons.info, color: Color(0xFF9A6A00), size: 22),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Le paiement en ligne n’est pas encore relié au prestataire. Aucun prélèvement ne sera effectué depuis cet écran.',
-                  style: TextStyle(color: Color(0xFF715000), fontSize: 12),
+              _paymentStep(
+                '2',
+                'Validez auprès du prestataire',
+                'Confirmez le montant dans l’application ou le menu officiel de votre opérateur.',
+              ),
+              _paymentStep(
+                '3',
+                'Confirmez le paiement',
+                'Ne saisissez jamais votre code PIN Mobile Money dans TVChap.',
+              ),
+              _paymentStep(
+                '4',
+                'Attendez la confirmation',
+                'L’abonnement sera activé uniquement après confirmation effective.',
+                isLast: true,
+              ),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF6E4),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  children: [
+                    TvChapIcon(
+                      TvChapIcons.info,
+                      color: Color(0xFF9A6A00),
+                      size: 21,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Le paiement n’est pas encore relié au prestataire. Aucun prélèvement ne sera effectué depuis cet écran.',
+                        style: TextStyle(
+                          color: Color(0xFF715000),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => _showMessage(
-            'Aucune transaction n’est en attente de vérification.',
-          ),
-          icon: const TvChapIcon(
-            TvChapIcons.refresh,
-            color: _profileBlue,
-            size: 18,
-          ),
-          label: const Text('J’ai déjà payé'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _profileBlue,
-            minimumSize: const Size.fromHeight(46),
-            side: const BorderSide(color: _profileBlue),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 5, 12, 0),
+          child: SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: () => _showMessage(
+                'Aucune transaction n’est en attente de vérification.',
+              ),
+              icon: const TvChapIcon(
+                TvChapIcons.refresh,
+                color: _profileBlue,
+                size: 18,
+              ),
+              label: const Text('J’ai déjà payé'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _profileBlue,
+                side: const BorderSide(color: _profileBlue),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
             ),
           ),
+        ),
+        TextButton(
+          onPressed: () => _showMessage(
+            'Contactez le support TVChap pour obtenir de l’aide sur votre paiement.',
+          ),
+          child: const Text('Besoin d’aide ?'),
         ),
       ],
     );
   }
 
-  Widget _paymentStep(String number, String title, String description) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 14,
-              backgroundColor: _profileBlue,
-              child: Text(
-                number,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+  Widget _paymentStep(
+    String number,
+    String title,
+    String description, {
+    bool isLast = false,
+  }) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 28,
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 13,
+                backgroundColor: _profileBlue,
+                child: Text(
+                  number,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: _profileNavy,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+              if (!isLast)
+                Expanded(
+                  child: Container(
+                    width: 1.5,
+                    margin: const EdgeInsets.symmetric(vertical: 2),
+                    color: const Color(0xFF9CB7E2),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    description,
-                    style: const TextStyle(color: _profileMuted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
-      );
+        const SizedBox(width: 9),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: _profileNavy,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  description,
+                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _smallPill(String text, TvChapIcons icon) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -2038,6 +2331,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final status = item['status'] as String? ?? 'pending';
     final successful = status == 'succeeded';
     final date = _formatDate(item['created_at'] as String?);
+    final providerCode = item['provider_code'];
+    final provider = _paymentProviders
+        .where((candidate) => candidate['code'] == providerCode)
+        .firstOrNull;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
@@ -2048,14 +2345,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Row(
         children: [
-          const CircleAvatar(
-            radius: 22,
-            backgroundColor: Color(0xFFFFF0C5),
-            child: TvChapIcon(
-              TvChapIcons.wallet,
-              color: _profileNavy,
-              size: 20,
+          Container(
+            width: 46,
+            height: 46,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4F6FA),
+              borderRadius: BorderRadius.circular(9),
             ),
+            child: provider?['asset'] == null
+                ? const TvChapIcon(
+                    TvChapIcons.creditCard,
+                    color: _profileBlue,
+                    size: 28,
+                  )
+                : Image.asset(provider!['asset']!, fit: BoxFit.contain),
           ),
           const SizedBox(width: 10),
           Expanded(
