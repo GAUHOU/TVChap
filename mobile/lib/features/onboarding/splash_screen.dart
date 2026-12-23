@@ -65,8 +65,6 @@ class _SplashScreenState extends State<SplashScreen> {
             fit: StackFit.expand,
             children: [
               Image.asset('assets/splash/splash.png', fit: BoxFit.cover),
-              if (TvChapPalette.dark)
-                const ColoredBox(color: Color(0x9907101F)),
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) => Column(

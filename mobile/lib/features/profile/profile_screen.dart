@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/app_theme_preference.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
@@ -793,9 +792,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: TvChapPalette.dark
-                ? const [Color(0xFF153B70), Color(0xFF0C2344)]
-                : [_profileBlue, _profileNavy],
+            colors: [_profileBlue, _profileNavy],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -2754,8 +2751,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 
   Widget _buildSettingsPage() {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final mutedText = dark ? const Color(0xFFB4C0D3) : _profileMuted;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -2777,45 +2772,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ]),
         SizedBox(height: 14),
-        const _SectionLabel('Apparence'),
-        SizedBox(height: 6),
-        Card(
-          color: dark ? const Color(0xFF172235) : Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-            side: BorderSide(color: _profileLine),
-          ),
-          child: SwitchListTile.adaptive(
-            dense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            secondary: TvChapIcon(
-              TvChapIcons.palette,
-              color: _profileBlue,
-              size: 20,
-            ),
-            title: Text(
-              'Thème sombre',
-              style: TextStyle(
-                color: dark ? const Color(0xFFF4F7FF) : _profileNavy,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              AppThemePreference.instance.isDarkMode ? 'Activé' : 'Désactivé',
-              style: TextStyle(color: mutedText, fontSize: 11),
-            ),
-            value: AppThemePreference.instance.isDarkMode,
-            activeTrackColor: _profileBlue,
-            onChanged: AppThemePreference.instance.setDarkMode,
-          ),
-        ),
-        SizedBox(height: 14),
         const _SectionLabel('Notifications'),
         SizedBox(height: 6),
         Card(
-          color: dark ? const Color(0xFF172235) : Colors.white,
+          color: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(13),
@@ -2849,9 +2809,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     title: Text(
       title,
       style: TextStyle(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFFF4F7FF)
-            : _profileNavy,
+        color: _profileNavy,
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
@@ -3068,9 +3026,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     label,
     style: TextStyle(
-      color: Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFFF4F7FF)
-          : _profileNavy,
+      color: _profileNavy,
       fontSize: 17,
       fontWeight: FontWeight.w800,
     ),

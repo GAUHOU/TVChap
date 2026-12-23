@@ -19,7 +19,6 @@ class AuthBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Image.asset(image, fit: BoxFit.cover),
-        if (TvChapPalette.dark) const ColoredBox(color: Color(0x9907101F)),
         SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => Stack(

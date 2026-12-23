@@ -21,8 +21,6 @@ class TvChapHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final navy = dark ? const Color(0xFFF4F7FF) : _headerNavy;
     return Container(
       color: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -48,9 +46,7 @@ class TvChapHeader extends StatelessWidget {
                   child: SizedBox(
                     width: logoWidth,
                     child: Image.asset(
-                      dark
-                          ? 'assets/brand/tvchap-logo-white.png'
-                          : 'assets/brand/tvchap-logo.png',
+                      'assets/brand/tvchap-logo.png',
                       alignment: Alignment.centerLeft,
                       fit: BoxFit.contain,
                     ),
@@ -101,7 +97,7 @@ class TvChapHeader extends StatelessWidget {
                           title!,
                           maxLines: 1,
                           style: TextStyle(
-                            color: navy,
+                            color: _headerNavy,
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                           ),
@@ -131,9 +127,6 @@ class _HeaderAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFF4F7FF)
-        : _headerNavy;
     return SizedBox(
       width: 40,
       height: 40,
@@ -143,7 +136,7 @@ class _HeaderAction extends StatelessWidget {
         padding: EdgeInsets.zero,
         alignment: Alignment.center,
         constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-        icon: TvChapIcon(icon, color: color, size: 22),
+        icon: TvChapIcon(icon, color: _headerNavy, size: 22),
       ),
     );
   }

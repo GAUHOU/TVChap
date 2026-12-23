@@ -102,7 +102,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               itemBuilder: (context, index) =>
                   Image.asset(_pages[index].image, fit: BoxFit.cover),
             ),
-            if (TvChapPalette.dark) const ColoredBox(color: Color(0x9907101F)),
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) => Stack(

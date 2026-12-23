@@ -520,9 +520,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF0B1220)
-            : _page,
+        backgroundColor: _page,
         body: SafeArea(
           bottom: false,
           child: Stack(
@@ -568,13 +566,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 
   Widget _buildBottomNavigation() {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final surface = TvChapPalette.surface;
-    final line = dark ? const Color(0xFF34445F) : _line;
     return Container(
       decoration: BoxDecoration(
         color: surface,
-        border: Border(top: BorderSide(color: line)),
+        border: Border(top: BorderSide(color: _line)),
       ),
       child: SafeArea(
         top: false,
@@ -626,8 +622,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     TvChapIcons activeIcon,
   ) {
     final selected = _selectedTab == index;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final defaultColor = dark ? const Color(0xFFD7E1F3) : _navy;
     final activeColor = _blue;
     return Expanded(
       child: InkWell(
@@ -644,7 +638,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               TvChapIcon(
                 selected ? activeIcon : icon,
                 size: 21,
-                color: selected ? activeColor : defaultColor,
+                color: selected ? activeColor : _navy,
               ),
               SizedBox(height: 3),
               Text(
@@ -652,7 +646,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: selected ? activeColor : defaultColor,
+                  color: selected ? activeColor : _navy,
                   fontSize: 9,
                   height: 1.1,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -2622,7 +2616,6 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
   Widget _detailLogo(
     Channel channel, {
     required double height,
-    bool onDark = false,
   }) {
     final source = channel.logoUrl;
     final url = source == null || source.isEmpty
@@ -2635,7 +2628,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
           textAlign: TextAlign.center,
           maxLines: 1,
           style: TextStyle(
-            color: onDark ? Colors.white : _blue,
+            color: _blue,
             fontSize: 24,
             fontWeight: FontWeight.w900,
           ),
@@ -2650,7 +2643,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
         child: Text(
           channel.name,
           style: TextStyle(
-            color: onDark ? Colors.white : _blue,
+            color: _blue,
             fontWeight: FontWeight.w900,
             fontSize: 18,
           ),

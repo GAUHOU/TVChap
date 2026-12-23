@@ -1236,7 +1236,7 @@ Principes de conception :
 - Couleurs cohérentes.
 - Boutons suffisamment visibles.
 - Interface responsive.
-- Mode clair et possibilité de mode sombre.
+- Interface claire imposée.
 - Messages d'erreur compréhensibles.
 - Indicateurs de chargement.
 - Affichage adapté aux différents formats de smartphones.

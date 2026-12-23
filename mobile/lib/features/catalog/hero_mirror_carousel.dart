@@ -453,9 +453,7 @@ class _CardVisual extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: TvChapPalette.dark
-                      ? const [Color(0xFF192A43), Color(0xFF263C5B)]
-                      : const [Color(0xFFEAF2FC), Color(0xFFD6E6FA)],
+                  colors: const [Color(0xFFEAF2FC), Color(0xFFD6E6FA)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
