@@ -56,6 +56,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String? _error;
   bool _loading = true;
   bool _showRecommendations = false;
+  bool _showFreeChannels = false;
   bool _searchOverlayVisible = false;
   bool _countryOverlayVisible = false;
   bool _hideBottomNavigation = false;
@@ -280,11 +281,45 @@ class _CatalogScreenState extends State<CatalogScreen> {
         final rawDescription = index < channel.bannerDescriptions.length
             ? channel.bannerDescriptions[index].trim()
             : '';
+        if (rawDescription.isEmpty) continue;
         slides.add((
           channel: channel,
           bannerUrl: bannerUrl,
           logoUrl: null,
           bannerDescription: rawDescription.isEmpty ? null : rawDescription,
+        ));
+      }
+    }
+    return slides;
+  }
+
+  List<HeroSlideData> get _recommendationSlides {
+    final slides = <HeroSlideData>[];
+    for (final channel in _recommendedChannels) {
+      final bannerCount = channel.bannerUrls.length < 3
+          ? channel.bannerUrls.length
+          : 3;
+      var addedBanner = false;
+      for (var index = 0; index < bannerCount; index++) {
+        final bannerUrl = channel.bannerUrls[index].trim();
+        final description = index < channel.bannerDescriptions.length
+            ? channel.bannerDescriptions[index].trim()
+            : '';
+        if (bannerUrl.isEmpty || description.isEmpty) continue;
+        slides.add((
+          channel: channel,
+          bannerUrl: bannerUrl,
+          logoUrl: null,
+          bannerDescription: description,
+        ));
+        addedBanner = true;
+      }
+      if (!addedBanner && channel.logoUrl?.trim().isNotEmpty == true) {
+        slides.add((
+          channel: channel,
+          bannerUrl: null,
+          logoUrl: channel.logoUrl,
+          bannerDescription: null,
         ));
       }
     }
@@ -350,10 +385,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: PopScope(
-      canPop: !_searchOverlayVisible && !_countryOverlayVisible,
+      canPop: !_searchOverlayVisible &&
+          !_countryOverlayVisible &&
+          !_showRecommendations &&
+          !_showFreeChannels,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _searchOverlayVisible) _closeGlobalSearch();
         if (!didPop && _countryOverlayVisible) _closeCountrySelection();
+        if (!didPop && _showRecommendations) {
+          setState(() => _showRecommendations = false);
+        }
+        if (!didPop && _showFreeChannels) {
+          setState(() => _showFreeChannels = false);
+        }
       },
       child: Scaffold(
         backgroundColor: _page,
@@ -365,7 +409,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
               IndexedStack(
                 index: _selectedTab,
                 children: [
-                  _showRecommendations ? _buildRecommendations() : _buildHome(),
+                  _showRecommendations
+                      ? _buildRecommendations()
+                      : _showFreeChannels
+                      ? _buildFreeChannelsPage()
+                      : _buildHome(),
                   _buildAllChannels(),
                   _buildFavorites(),
                   _buildUtilityPage(
@@ -451,6 +499,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         onTap: () => setState(() {
           _selectedTab = index;
           if (index == 0) _showRecommendations = false;
+          if (index == 0) _showFreeChannels = false;
           if (index == 1) _categorySlug = null;
         }),
         child: SizedBox.expand(
@@ -514,7 +563,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   const SizedBox(height: 22),
                   _sectionTitle(
                     'Chaînes gratuites',
-                    onSeeAll: () => _openChannels(filter: 'Gratuites'),
+                    onSeeAll: _openFreeChannelsPage,
                   ),
                   const SizedBox(height: 10),
                   if (freeChannels.isEmpty)
@@ -1235,14 +1284,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _recommendationPreview() {
-    final picks = _recommendedChannels.take(3).toList();
+    final picks = _recommendedChannels;
     if (picks.isEmpty) {
       return _emptyInline(
         'Les recommandations apparaîtront dès que des chaînes seront disponibles.',
       );
     }
     return SizedBox(
-      height: 132,
+      height: 142,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
@@ -1313,7 +1362,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ...sameCountry.where((channel) => !channel.isFree),
       ..._channels.where((channel) => channel.country.code != _countryCode),
     ];
-    return ordered.toSet().toList(growable: false);
+    final seenIds = <String>{};
+    return ordered
+        .where((channel) => seenIds.add(channel.id))
+        .toList(growable: false);
   }
 
   Widget _buildAllChannels() {
@@ -1403,13 +1455,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 
   Widget _buildRecommendations() {
-    final featured = _firstOrNull(_recommendedChannels);
-    final international = _channels
-        .where((channel) => channel.country.code != _countryCode)
-        .toList(growable: false);
+    final slides = _recommendationSlides;
+    final recommendations = _recommendedChannels;
     return Column(
       children: [
-        _mainTabHeader('Recommandations', showSearch: true),
+        _catalogSubpageHeader(
+          'Recommandations',
+          onBack: () => setState(() => _showRecommendations = false),
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => _loadCatalog(loadCountries: true),
@@ -1427,23 +1480,28 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 else ...[
                   _sectionTitle('★  Recommandées pour vous'),
                   const SizedBox(height: 10),
-                  if (featured != null)
-                    _recommendationHero(featured)
+                  if (slides.isNotEmpty)
+                    HeroMirrorCarousel(
+                      slides: slides,
+                      resolveMediaUrl: _api.resolveMediaUrl,
+                      onTapSlide: _showChannelDetails,
+                      showChannelName: true,
+                      showChannelLogo: false,
+                      showPlayButton: true,
+                    )
                   else
                     _emptyInline(
                       'Les recommandations apparaîtront lorsque des chaînes seront actives.',
                     ),
                   const SizedBox(height: 20),
-                  _sectionTitle('Suggestions par catégorie'),
+                  _sectionTitle('Toutes les recommandations'),
                   const SizedBox(height: 10),
-                  _recommendationCategories(),
-                  const SizedBox(height: 20),
-                  _sectionTitle(
-                    'Chaînes internationales',
-                    onSeeAll: () => _showInternational(international),
-                  ),
-                  const SizedBox(height: 10),
-                  _internationalRail(international),
+                  if (recommendations.isEmpty)
+                    _emptyInline(
+                      'Aucune chaîne recommandée n’est disponible pour le moment.',
+                    )
+                  else
+                    ...recommendations.map((channel) => _channelTile(channel)),
                 ],
               ],
             ),
@@ -1507,6 +1565,44 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ],
   );
 
+  Widget _buildFreeChannelsPage() {
+    final channels = _channels.where((channel) => channel.isFree).toList();
+    return Column(
+      children: [
+        _catalogSubpageHeader(
+          'Chaînes gratuites',
+          onBack: () => setState(() => _showFreeChannels = false),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _loadCatalog(loadCountries: true),
+            child: channels.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      _error != null
+                          ? _buildError()
+                          : _emptyInline(
+                              'Aucune chaîne gratuite active n’est disponible pour le moment.',
+                            ),
+                    ],
+                  )
+                : ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                    itemCount: channels.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: _line),
+                    itemBuilder: (context, index) =>
+                        _channelTile(channels[index]),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFavorites() {
     final favorites = _channels
         .where((channel) => _favoriteChannelIds.contains(channel.id))
@@ -1537,233 +1633,52 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _openRecommendations() => setState(() {
     _selectedTab = 0;
+    _showFreeChannels = false;
     _showRecommendations = true;
   });
 
-  Widget _recommendationHero(Channel channel) => InkWell(
-    onTap: () => _showChannelDetails(channel),
-    borderRadius: BorderRadius.circular(13),
-    child: Container(
-      height: 228,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(13),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF102A55), Color(0xFF244C89)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x20102A55),
-            blurRadius: 13,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
+  void _openFreeChannelsPage() => setState(() {
+    _selectedTab = 0;
+    _showRecommendations = false;
+    _showFreeChannels = true;
+    _search = '';
+    _searchController.clear();
+  });
+
+  Widget _catalogSubpageHeader(String title, {required VoidCallback onBack}) => Container(
+    color: Colors.white,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    child: SizedBox(
+      height: 48,
       child: Stack(
+        alignment: Alignment.center,
         children: [
-          Positioned(
-            right: 14,
-            top: 25,
-            child: _channelLogo(channel, size: 112, radius: 13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              tooltip: 'Retour',
+              onPressed: onBack,
+              icon: const TvChapIcon(TvChapIcons.arrowBack, color: _navy, size: 21),
+            ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(17),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE92D35),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Text(
-                    'EN DIRECT',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 10,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  channel.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  '${_flag(channel.country.code)}  ${channel.country.name}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .85),
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Row(
-                  children: [
-                    TvChapIcon(
-                      TvChapIcons.playCircleFilled,
-                      color: Colors.white,
-                      size: 27,
-                    ),
-                    SizedBox(width: 7),
-                    Text(
-                      'Accéder au direct',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          const Center(
+            child: Text(
+              title,
+              style: TextStyle(color: _navy, fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              tooltip: 'Rechercher',
+              onPressed: _openGlobalSearch,
+              icon: const TvChapIcon(TvChapIcons.search, color: _navy, size: 21),
             ),
           ),
         ],
       ),
     ),
   );
-
-  Widget _recommendationCategories() {
-    final categories = _categories;
-    if (categories.isEmpty) {
-      return _emptyInline(
-        'Aucune catégorie n’est encore renseignée dans le catalogue.',
-      );
-    }
-    return GridView.builder(
-      itemCount: categories.length,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 1.05,
-      ),
-      itemBuilder: (context, index) {
-        final category = categories[index];
-        final channel = _firstOrNull(
-          _channels.where(
-            (item) => item.categories.any(
-              (categoryItem) => categoryItem.slug == category.slug,
-            ),
-          ),
-        );
-        return InkWell(
-          onTap: () => _showCategoryRecommendations(category),
-          borderRadius: BorderRadius.circular(13),
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: _line),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (channel != null)
-                  Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: _channelLogo(
-                      channel,
-                      size: 42,
-                      width: 52,
-                      height: 42,
-                      radius: 13,
-                    ),
-                  )
-                else
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEEF3FF),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: _categoryIcon(category, size: 34),
-                  ),
-                const SizedBox(height: 7),
-                Text(
-                  category.name,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _navy,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _internationalRail(List<Channel> channels) {
-    if (channels.isEmpty) {
-      return _emptyInline(
-        'Aucune chaîne internationale disponible pour le moment.',
-      );
-    }
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: channels.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 9),
-        itemBuilder: (context, index) => InkWell(
-          onTap: () => _showChannelDetails(channels[index]),
-          borderRadius: BorderRadius.circular(13),
-          child: Container(
-            width: 92,
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _channelLogo(
-                    channels[index],
-                    size: 42,
-                    width: 76,
-                    height: 42,
-                    radius: 13,
-                  ),
-                ),
-                Text(
-                  channels[index].country.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _muted, fontSize: 9),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _channelTile(Channel channel, {bool compact = false}) => InkWell(
     onTap: () => _showChannelDetails(channel),
@@ -2129,6 +2044,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   void _openChannels({String? category, String? filter}) => setState(() {
     _selectedTab = 1;
+    _showRecommendations = false;
+    _showFreeChannels = false;
+    _search = '';
+    _searchController.clear();
     _categorySlug = category;
     _channelFilter = filter ?? 'Toutes';
   });
@@ -2177,76 +2096,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
       _selectedTab = 4;
       _subscriptionsRequest++;
     });
-  }
-
-  void _showCategoryRecommendations(Category category) {
-    final channels = _channels
-        .where(
-          (channel) =>
-              channel.categories.any((item) => item.slug == category.slug),
-        )
-        .toList(growable: false);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                category.name,
-                style: const TextStyle(
-                  color: _navy,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (channels.isEmpty)
-              _emptyInline(
-                'Aucune chaîne active ne correspond à cette catégorie.',
-              )
-            else
-              ...channels.map((channel) => _channelTile(channel)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showInternational(List<Channel> channels) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-          shrinkWrap: true,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Chaînes internationales',
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (channels.isEmpty)
-              _emptyInline('Aucune chaîne internationale n’est encore active.')
-            else
-              ...channels.map((channel) => _channelTile(channel)),
-          ],
-        ),
-      ),
-    );
   }
 
   void _showMessage(String message) => ScaffoldMessenger.of(context)

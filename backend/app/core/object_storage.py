@@ -17,7 +17,12 @@ ALLOWED_IMAGE_FORMATS = {
     "PNG": ("png", "image/png"),
     "JPEG": ("jpg", "image/jpeg"),
     "WEBP": ("webp", "image/webp"),
+    "GIF": ("webp", "image/webp"),
+    "BMP": ("webp", "image/webp"),
+    "TIFF": ("webp", "image/webp"),
+    "AVIF": ("webp", "image/webp"),
 }
+PRESERVED_IMAGE_FORMATS = {"PNG", "JPEG", "WEBP"}
 
 
 class InvalidLogoImage(ValueError):
@@ -29,33 +34,39 @@ def normalize_channel_logo(data: bytes) -> tuple[bytes, str, str]:
         with Image.open(BytesIO(data)) as image:
             image_format = image.format or ""
             if image_format not in ALLOWED_IMAGE_FORMATS:
-                raise InvalidLogoImage("Formats acceptés : PNG, JPEG et WebP.")
+                raise InvalidLogoImage("Formats acceptés : PNG, JPEG, WebP, GIF, BMP, TIFF et AVIF.")
             width, height = image.size
             source_pixels = width * height
             if width < 1 or height < 1 or source_pixels > MAX_SOURCE_LOGO_PIXELS:
                 raise InvalidLogoImage("La résolution source dépasse 50 mégapixels. Réduisez la résolution de l’image puis réessayez.")
 
+            # Animated and multi-page files are stored as a single still image.
+            if getattr(image, "is_animated", False) or getattr(image, "n_frames", 1) > 1:
+                image.seek(0)
             image.load()
             normalized = ImageOps.exif_transpose(image)
-            if source_pixels > MAX_CHANNEL_LOGO_PIXELS:
+            output_format = image_format if image_format in PRESERVED_IMAGE_FORMATS else "WEBP"
+            if source_pixels > MAX_CHANNEL_LOGO_PIXELS or output_format != image_format:
                 oriented_width, oriented_height = normalized.size
-                scale = sqrt(MAX_CHANNEL_LOGO_PIXELS / (oriented_width * oriented_height))
-                target_size = (max(1, int(oriented_width * scale)), max(1, int(oriented_height * scale)))
-                normalized = normalized.resize(target_size, Image.Resampling.LANCZOS)
-                if image_format == "JPEG" and normalized.mode not in {"RGB", "L"}:
+                if oriented_width * oriented_height > MAX_CHANNEL_LOGO_PIXELS:
+                    scale = sqrt(MAX_CHANNEL_LOGO_PIXELS / (oriented_width * oriented_height))
+                    target_size = (max(1, int(oriented_width * scale)), max(1, int(oriented_height * scale)))
+                    normalized = normalized.resize(target_size, Image.Resampling.LANCZOS)
+                has_alpha = "A" in normalized.getbands() or "transparency" in normalized.info
+                if output_format == "JPEG" and normalized.mode not in {"RGB", "L"}:
                     normalized = normalized.convert("RGB")
-                elif image_format == "PNG" and normalized.mode not in {"1", "L", "LA", "P", "RGB", "RGBA"}:
+                elif output_format == "PNG" and normalized.mode not in {"1", "L", "LA", "P", "RGB", "RGBA"}:
                     normalized = normalized.convert("RGBA")
-                elif image_format == "WEBP" and normalized.mode not in {"RGB", "RGBA", "L"}:
-                    normalized = normalized.convert("RGBA" if "A" in normalized.getbands() else "RGB")
+                elif output_format == "WEBP" and normalized.mode not in {"RGB", "RGBA", "L"}:
+                    normalized = normalized.convert("RGBA" if has_alpha else "RGB")
 
                 output = BytesIO()
                 save_options: dict[str, object] = {"optimize": True}
-                if image_format == "JPEG":
+                if output_format == "JPEG":
                     save_options["quality"] = 90
-                elif image_format == "WEBP":
+                elif output_format == "WEBP":
                     save_options.update(quality=90, method=6)
-                normalized.save(output, format=image_format, **save_options)
+                normalized.save(output, format=output_format, **save_options)
                 data = output.getvalue()
                 if len(data) > MAX_CHANNEL_LOGO_BYTES:
                     raise InvalidLogoImage("L’image redimensionnée dépasse la limite de 10 Mo.")

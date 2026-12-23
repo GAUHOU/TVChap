@@ -29,7 +29,7 @@ const navGroups: { title: string; items: NavItem[] }[] = [
       { key: "dashboard", label: "Tableau de bord", icon: <DashboardIcon size={16} />, href: "/dashboard" },
       { key: "channels", label: "Chaînes TV", icon: <TvIcon size={16} />, href: "/channels" },
       { key: "programs", label: "Les programmes", icon: <VideoIcon size={16} />, href: "/programs" },
-      { key: "streams", label: "Flux vidéo", icon: <VideoIcon size={16} /> },
+      { key: "streams", label: "Flux vidéo", icon: <VideoIcon size={16} />, href: "/streams" },
       { key: "countries", label: "Pays", icon: <GlobeIcon size={16} />, href: "/countries" },
       { key: "categories", label: "Catégories", icon: <LayersIcon size={16} />, href: "/categories" },
     ],

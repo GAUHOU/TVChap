@@ -12,6 +12,27 @@ import { EditIcon, PlusIcon, TrashIcon, XIcon } from "../ui/Icons";
 
 type ChannelFilter = "all" | "active" | "inactive" | "free" | "paid";
 
+async function validateChannelImage(file: File, label: string) {
+  if (file.size > 10 * 1024 * 1024) throw new Error(`${label} doit faire 10 Mo maximum.`);
+  if (!/\.(png|jpe?g|webp|gif|bmp|dib|tif|tiff|avif)$/i.test(file.name)) {
+    throw new Error(`${label} : formats acceptés : PNG, JPEG, WebP, GIF, BMP, TIFF et AVIF.`);
+  }
+  if (typeof createImageBitmap !== "function") return;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error(`${label} n’est pas une image valide. Choisissez un fichier PNG, JPEG, WebP, GIF, BMP, TIFF ou AVIF.`);
+  }
+  try {
+    if (bitmap.width * bitmap.height > 50_000_000) {
+      throw new Error(`${label} dépasse la résolution maximale de 50 mégapixels.`);
+    }
+  } finally {
+    bitmap.close();
+  }
+}
+
 export default function ChannelsPage() {
   const router = useRouter();
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -143,7 +164,7 @@ export default function ChannelsPage() {
     try {
       let logoUrl: string | null = null;
       if (logoFile) {
-        if (logoFile.size > 10 * 1024 * 1024) throw new Error("Le logo doit faire 10 Mo maximum.");
+        await validateChannelImage(logoFile, "Le logo");
         const formData = new FormData();
         formData.append("file", logoFile);
         const uploaded = await api<{ logo_url: string; object_key: string }>("/admin/catalog/channel-logos", { method: "POST", body: formData });
@@ -154,7 +175,7 @@ export default function ChannelsPage() {
       const bannerDescriptionsNext = [...bannerDescriptions];
       for (const [index, file] of bannerFiles.entries()) {
         if (!file) continue;
-        if (file.size > 10 * 1024 * 1024) throw new Error(`La bannière ${index + 1} doit faire 10 Mo maximum.`);
+        await validateChannelImage(file, `La bannière ${index + 1}`);
         const formData = new FormData();
         formData.append("file", file);
         const uploaded = await api<{ banner_url: string; object_key: string }>("/admin/catalog/channel-banners", { method: "POST", body: formData });
@@ -281,11 +302,11 @@ export default function ChannelsPage() {
         <label>Nom de la chaîne<input autoFocus required minLength={2} maxLength={160} value={name} onChange={(event) => updateName(event.target.value)} placeholder="Ex. TVChap Info" /></label>
         <label>Identifiant URL<input required minLength={2} maxLength={180} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="tvchap-info" /></label>
         <label>Pays<select required value={countryId} onChange={(event) => setCountryId(event.target.value)}>{countries.map((country) => <option key={country.id} value={country.id}>{countryFlag(country.code)} {country.name} ({country.code})</option>)}</select></label>
-        <label className="logo-upload-field form-full-field">Logo de la chaîne (PNG, JPEG ou WebP · 10 Mo maximum)
+        <label className="logo-upload-field form-full-field">Logo de la chaîne (PNG, JPEG, WebP, GIF, BMP, TIFF ou AVIF · 10 Mo maximum)
           <div className="logo-image-control">
-            {logoPreview ? <img className="logo-image-preview" src={logoPreview} alt="Aperçu du logo sélectionné" /> : <div className="banner-image-empty"><PlusIcon size={19} /><strong>Choisir le logo</strong><small>PNG, JPEG ou WebP</small></div>}
+            {logoPreview ? <img className="logo-image-preview" src={logoPreview} alt="Aperçu du logo sélectionné" /> : <div className="banner-image-empty"><PlusIcon size={19} /><strong>Choisir le logo</strong><small>PNG, JPEG, WebP, GIF, BMP, TIFF ou AVIF</small></div>}
             <span className="banner-image-overlay">{logoPreview ? "Remplacer le logo" : "Parcourir les fichiers"}</span>
-            <input className="logo-file-input" type="file" accept="image/png,image/jpeg,image/webp" required={!editingChannel} onChange={(event) => { const file = event.target.files?.[0] ?? null; setLogoFile(file); setLogoPreview(file ? URL.createObjectURL(file) : editingChannel?.logo_url ?? ""); }} />
+            <input className="logo-file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.dib,.tif,.tiff,.avif" required={!editingChannel} onChange={(event) => { const file = event.target.files?.[0] ?? null; setLogoFile(file); setLogoPreview(file ? URL.createObjectURL(file) : editingChannel?.logo_url ?? ""); }} />
           </div>
           <small className="field-hint">Les images très grandes sont réduites automatiquement avant leur stockage.</small>
           {logoFile && <small className="banner-file-name">{logoFile.name}</small>}
@@ -302,13 +323,13 @@ export default function ChannelsPage() {
                 <div className="banner-image-control">
                   {bannerPreviews[index]
                     ? <img className="banner-preview" src={bannerPreviews[index]} alt={`Aperçu de la bannière ${index + 1}`} />
-                    : <div className="banner-image-empty"><PlusIcon size={22} /><strong>Choisir une image</strong><small>PNG, JPEG ou WebP</small></div>}
+                    : <div className="banner-image-empty"><PlusIcon size={22} /><strong>Choisir une image</strong><small>PNG, JPEG, WebP, GIF, BMP, TIFF ou AVIF</small></div>}
                   <span className="banner-image-overlay">{bannerPreviews[index] ? "Remplacer l’image" : "Parcourir les fichiers"}</span>
                   <input
                     id={`banner-file-${index}`}
                     className="banner-file-input"
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.dib,.tif,.tiff,.avif"
                     aria-label={`Choisir la bannière ${index + 1}`}
                     onChange={(event) => {
                       const file = event.target.files?.[0] ?? null;

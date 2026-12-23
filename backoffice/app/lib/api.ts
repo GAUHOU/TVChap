@@ -173,7 +173,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       throw new Error("Session expirée. Veuillez vous reconnecter.");
     }
     const payload = await response.json().catch(() => null);
-    const message = typeof payload?.detail === "string" ? payload.detail : `Erreur API (${response.status})`;
+    const detail = payload?.detail;
+    const message = typeof detail === "string"
+      ? detail
+      : Array.isArray(detail)
+        ? detail.map((issue) => {
+          if (typeof issue === "string") return issue;
+          if (!issue || typeof issue !== "object") return "";
+          const field = Array.isArray(issue.loc)
+            ? issue.loc.filter((part: unknown) => part !== "body").join(" → ")
+            : "";
+          const description = typeof issue.msg === "string" ? issue.msg : "Valeur invalide";
+          return field ? `${field} : ${description}` : description;
+        }).filter(Boolean).join("\n") || `Erreur API (${response.status})`
+        : `Erreur API (${response.status})`;
     throw new Error(message);
   }
   if (response.status === 204) return undefined as T;
