@@ -44,8 +44,8 @@ class HeroMirrorCarousel extends StatefulWidget {
 class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
     with SingleTickerProviderStateMixin {
   Color get _blue => TvChapPalette.primary;
-  static const _cardHeight = 218.0;
-  static const _reflectionHeight = 22.0;
+  static const _cardHeight = 194.0;
+  static const _reflectionHeight = 17.0;
   static const _cardRadius = 10.0;
   static const _loopCenterFactor = 500;
 

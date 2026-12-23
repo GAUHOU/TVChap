@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -418,10 +419,17 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     body: SafeArea(
       child: OrientationBuilder(
         builder: (context, orientation) => orientation == Orientation.landscape
-            ? Column(
+            ? Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(child: _buildVideoArea()),
-                  if (_showControls) _buildChannelFooter(),
+                  Positioned.fill(child: _buildVideoArea()),
+                  if (_showControls)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _buildChannelFooter(),
+                    ),
                 ],
               )
             : ColoredBox(color: _playerBlue, child: _buildPortraitLayout()),
@@ -783,9 +791,9 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) => FittedBox(
-        fit: BoxFit.cover,
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.contain,
         clipBehavior: Clip.hardEdge,
         child: SizedBox(
           width: controller.value.size.width,
@@ -851,15 +859,15 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
   });
 
   Widget _buildQualityPanel() => Positioned(
-    right: 15,
-    top: 96,
-    bottom: 48,
-    width: 206,
+    right: 14,
+    top: 64,
+    bottom: _showControls ? 78 : 14,
+    width: 252,
     child: _qualityPanelContent(),
   );
 
   Widget _qualityPanelContent() => Container(
-    padding: const EdgeInsets.fromLTRB(11, 7, 11, 7),
+    padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
     decoration: BoxDecoration(
       color: const Color(0xE8101725),
       borderRadius: BorderRadius.circular(13),
@@ -868,75 +876,37 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              TvChapIcon(TvChapIcons.equalizer, color: Colors.white, size: 18),
-              SizedBox(width: 9),
-              Text(
-                'Qualité vidéo',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
+        const Row(
+          children: [
+            TvChapIcon(TvChapIcons.equalizer, color: Colors.white, size: 18),
+            SizedBox(width: 9),
+            Text(
+              'Qualité vidéo',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const Divider(color: Colors.white24, height: 1),
-        Expanded(
-          child: ListView.builder(
-            padding: EdgeInsets.zero,
-            itemCount: _qualities.length,
-            itemBuilder: (context, index) {
-              final quality = _qualities[index];
-              final selected = quality == _quality;
-              return InkWell(
-                onTap: () => setState(() {
-                  _quality = quality;
-                  if (quality == 'Automatique') _dataSaver = false;
-                  if (quality == '144p' ||
-                      quality == '240p' ||
-                      quality == '360p') {
-                    _dataSaver = true;
-                  }
-                }),
-                child: SizedBox(
-                  height: 31,
-                  child: Row(
-                    children: [
-                      TvChapIcon(
-                        selected
-                            ? TvChapIcons.radioChecked
-                            : TvChapIcons.radioOff,
-                        color: selected
-                            ? const Color(0xFF438AFF)
-                            : const Color(0xFFA8B0BF),
-                        size: 17,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        quality,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+        const Divider(color: Colors.white24, height: 15),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _qualities.map(_qualityChoice).toList(),
+            ),
           ),
         ),
         const Divider(color: Colors.white24, height: 1),
         SwitchListTile.adaptive(
           dense: true,
-          contentPadding: EdgeInsets.zero,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 2),
+          visualDensity: VisualDensity.compact,
           title: const Text(
-            'Mode économie\nde données',
+            'Économie de données',
             style: TextStyle(color: Colors.white, fontSize: 11, height: 1.15),
           ),
           value: _dataSaver,
@@ -950,6 +920,49 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       ],
     ),
   );
+
+  Widget _qualityChoice(String quality) {
+    final selected = quality == _quality;
+    final label = quality.replaceAll(RegExp(r'\s+'), ' ');
+    return SizedBox(
+      width: 108,
+      height: 34,
+      child: Material(
+        color: selected ? const Color(0xFF203A5D) : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => setState(() {
+            _quality = quality;
+            _dataSaver = const ['144p', '240p', '360p'].contains(quality);
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            child: Row(
+              children: [
+                TvChapIcon(
+                  selected ? TvChapIcons.radioChecked : TvChapIcons.radioOff,
+                  color: selected
+                      ? const Color(0xFF438AFF)
+                      : const Color(0xFFA8B0BF),
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildTrialCard() {
     final seconds = _secondsRemaining ?? 0;
@@ -1302,7 +1315,10 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
       final compact = constraints.maxWidth < 600;
       final logoSize = compact ? 36.0 : 45.0;
       final detailsWidth = compact ? 104.0 : 155.0;
-      return Container(
+      return ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
         height: compact ? 70 : 82,
         padding: EdgeInsets.fromLTRB(
           compact ? 10 : 16,
@@ -1310,7 +1326,12 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
           compact ? 10 : 16,
           2,
         ),
-        color: const Color(0xFF101723),
+        decoration: BoxDecoration(
+          color: const Color(0xCC101723),
+          border: Border(
+            top: BorderSide(color: Colors.white.withValues(alpha: .16)),
+          ),
+        ),
         child: Column(
           children: [
             Expanded(
@@ -1501,6 +1522,8 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
               ),
             ),
           ],
+        ),
+          ),
         ),
       );
     },
