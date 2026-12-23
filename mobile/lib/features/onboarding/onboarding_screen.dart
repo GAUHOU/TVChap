@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_palette.dart';
 import '../auth/login_screen.dart';
 import '../auth/auth_widgets.dart';
 
@@ -87,7 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: TvChapPalette.background,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -101,6 +102,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               itemBuilder: (context, index) =>
                   Image.asset(_pages[index].image, fit: BoxFit.cover),
             ),
+            if (TvChapPalette.dark) const ColoredBox(color: Color(0x9907101F)),
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) => Stack(
@@ -111,8 +113,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       child: TextButton(
                         onPressed: _finish,
                         style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF18243A),
-                          backgroundColor: const Color(0xFFF8F9FC),
+                          foregroundColor: TvChapPalette.text,
+                          backgroundColor: TvChapPalette.surface,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 5,
@@ -140,8 +142,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             page.title,
                             textAlign: TextAlign.center,
                             maxLines: 2,
-                            style: const TextStyle(
-                              color: Color(0xFF101C34),
+                            style: TextStyle(
+                              color: TvChapPalette.text,
                               fontSize: 22,
                               height: 1.2,
                               letterSpacing: -.55,
@@ -152,8 +154,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           Text(
                             page.description,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Color(0xFF18233A),
+                            style: TextStyle(
+                              color: TvChapPalette.muted,
                               fontSize: 16,
                               height: 1.4,
                               fontWeight: FontWeight.w400,

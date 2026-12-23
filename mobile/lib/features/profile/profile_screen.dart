@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_theme_preference.dart';
 import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_palette.dart';
 import '../../core/ui/tvchap_skeleton.dart';
 import '../auth/auth_widgets.dart';
 import '../auth/auth_state.dart';
 import '../auth/login_screen.dart';
 import '../catalog/catalog_models.dart';
 
-const _profileNavy = Color(0xFF102A55);
-const _profileBlue = Color(0xFF183D77);
-const _profilePale = Color(0xFFF0F3FA);
-const _profileLine = Color(0xFFE3E8F2);
-const _profileMuted = Color(0xFF63728E);
+Color get _profileNavy => TvChapPalette.text;
+Color get _profileBlue => TvChapPalette.primary;
+Color get _profilePale => TvChapPalette.surfaceRaised;
+Color get _profileLine => TvChapPalette.outline;
+Color get _profileMuted => TvChapPalette.muted;
 const _paymentProviders = <Map<String, String?>>[
   {
     'code': 'orange_money',
@@ -92,9 +94,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Map<String, dynamic>> _subscriptions = const [];
   List<Map<String, dynamic>> _plans = const [];
   List<Map<String, dynamic>> _payments = const [];
+  List<Map<String, dynamic>> _paymentMethods = const [];
   List<Map<String, dynamic>> _history = const [];
   List<Map<String, dynamic>> _notifications = const [];
   List<Map<String, dynamic>> _devices = const [];
+  Map<String, bool> _notificationPreferences = const {};
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -106,6 +110,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _saving = false;
   Map<String, dynamic>? _selectedPlan;
   String? _selectedPaymentMethod;
+  String? _pendingTransactionId;
+  String? _pendingPaymentInstructions;
 
   String? get _token => AuthState.instance.accessToken;
 
@@ -169,6 +175,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _tryGet('users/me/history', query: const {'limit': '100'}),
       _tryGet('users/me/notifications'),
       _tryGet('users/me/devices'),
+      _tryGet('users/me/notification-preferences'),
+      _tryGet('subscriptions/payment-methods'),
     ]);
     if (!mounted) return;
     final user = values[0] is Map
@@ -189,6 +197,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _history = _maps(values[5]);
       _notifications = _maps(values[6]);
       _devices = _maps(values[7]);
+      _notificationPreferences = values[8] is Map
+          ? Map<String, bool>.from(
+              (values[8] as Map).map(
+                (key, value) => MapEntry(key.toString(), value == true),
+              ),
+            )
+          : const {};
+      _paymentMethods = _maps(values[9]);
       _loading = false;
       _error = user == null ? 'Votre profil n’a pas pu être chargé.' : null;
       _nameController.text = user?['display_name'] as String? ?? '';
@@ -246,6 +262,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _saveProfilePreference(String field, String? value) async {
+    final previousCountryId = _countryId;
+    final previousLanguage = _language;
+    setState(() {
+      if (field == 'preferred_country_id') _countryId = value;
+      if (field == 'preferred_language' && value != null) _language = value;
+      _saving = true;
+    });
+    try {
+      final result =
+          await widget.api.patch(
+                'users/me/profile',
+                bearerToken: _token,
+                body: {field: value},
+              )
+              as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _user = result;
+        _editingProfileField = null;
+      });
+      _showMessage('Préférence mise à jour.');
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _countryId = previousCountryId;
+          _language = previousLanguage;
+          _editingProfileField = null;
+        });
+        _showMessage(error.message);
+      }
+    } on Object {
+      if (mounted) {
+        setState(() {
+          _countryId = previousCountryId;
+          _language = previousLanguage;
+          _editingProfileField = null;
+        });
+        _showMessage('La préférence n’a pas pu être enregistrée.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _logout() async {
     final refreshToken = AuthState.instance.refreshToken;
     try {
@@ -271,18 +332,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Demander la suppression du compte ?'),
-        content: const Text(
+        title: Text('Demander la suppression du compte ?'),
+        content: Text(
           'Votre demande sera transmise à TVChap. Vous pourrez continuer à utiliser votre compte pendant son traitement.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
+            child: Text('Annuler'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Envoyer la demande'),
+            child: Text('Envoyer la demande'),
           ),
         ],
       ),
@@ -303,7 +364,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_page == _ProfilePage.home) {
-      return ColoredBox(color: Colors.white, child: _buildHome());
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: _buildHome(),
+      );
     }
     final title = switch (_page) {
       _ProfilePage.edit => 'Modifier mon profil',
@@ -319,7 +383,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _ProfilePage.home => 'Profil',
     };
     return ColoredBox(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Column(
         children: [
           _pageHeader(title),
@@ -346,26 +410,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _pageHeader(String title) => Container(
     height: 52,
-    color: Colors.white,
+    color: Theme.of(context).colorScheme.surface,
     child: Row(
       children: [
         IconButton(
           tooltip: 'Retour',
           onPressed: _backFromProfileSubpage,
-          icon: const TvChapIcon(TvChapIcons.arrowBack, color: _profileNavy),
+          icon: TvChapIcon(TvChapIcons.arrowBack, color: _profileNavy),
         ),
         Expanded(
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               color: _profileNavy,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
         ),
-        const SizedBox(width: 48),
+        SizedBox(width: 48),
       ],
     ),
   );
@@ -385,7 +449,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Map<String, String?>? get _selectedProvider {
-    for (final provider in _paymentProviders) {
+    for (final provider in _availablePaymentProviders) {
       if (provider['code'] == _selectedPaymentMethod) return provider;
     }
     return null;
@@ -393,6 +457,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String get _paymentMethodTitle =>
       _selectedProvider?['name'] ?? 'Détails du paiement';
+
+  List<Map<String, String?>> get _availablePaymentProviders => _paymentMethods
+      .map((method) {
+        final code = method['provider_code'] as String?;
+        final preset = _paymentProviders
+            .where((provider) => provider['code'] == code)
+            .firstOrNull;
+        if (preset == null) return null;
+        return {
+          ...preset,
+          'name': method['display_name'] as String? ?? preset['name'],
+          'currency': method['currency'] as String? ?? 'XOF',
+        };
+      })
+      .whereType<Map<String, String?>>()
+      .toList(growable: false);
+
+  Future<void> _startPaymentCheckout() async {
+    final plan = _selectedPlan;
+    final providerCode = _selectedPaymentMethod;
+    if (plan == null || providerCode == null) return;
+    setState(() => _saving = true);
+    try {
+      final response =
+          await widget.api.post(
+                'subscriptions/checkout',
+                body: {
+                  'plan_id': plan['id'],
+                  'provider_code': providerCode,
+                  'idempotency_key':
+                      'mobile-${DateTime.now().microsecondsSinceEpoch}',
+                },
+                bearerToken: _token,
+              )
+              as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _pendingTransactionId = response['transaction_id'] as String?;
+        _pendingPaymentInstructions = response['instructions'] as String?;
+        _page = _ProfilePage.paymentInstructions;
+      });
+      widget.onImmersiveSubpageChanged(true);
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _refreshPendingPayment() async {
+    final transactionId = _pendingTransactionId;
+    if (transactionId == null) {
+      _showMessage('Aucune transaction créée pour le moment.');
+      return;
+    }
+    try {
+      final transaction =
+          await widget.api.get(
+                'users/me/payments/$transactionId',
+                bearerToken: _token,
+              )
+              as Map<String, dynamic>;
+      if (!mounted) return;
+      final status = transaction['status'] as String? ?? 'pending';
+      if (status == 'succeeded') {
+        await _loadProfile();
+        if (mounted) {
+          setState(() => _page = _ProfilePage.subscriptions);
+          widget.onImmersiveSubpageChanged(false);
+          _showMessage('Paiement confirmé. Votre abonnement a été actualisé.');
+        }
+      } else {
+        _showMessage(
+          'Paiement ${_localizedStatus(status).toLowerCase()} : le prestataire ne l’a pas encore confirmé.',
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
 
   Widget _buildHome() => Column(
     children: [
@@ -409,7 +553,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
             children: [
               if (_loading && _user == null)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8, bottom: 20),
                   child: ProfileSkeleton(),
                 )
@@ -419,11 +563,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _errorCard(_error!, onRetry: _loadProfile)
               else ...[
                 _userCard(),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 _subscriptionSummary(),
-                const SizedBox(height: 20),
+                SizedBox(height: 16),
+                _profilePreferencesSection(),
+                SizedBox(height: 20),
                 const _SectionLabel('Mon compte'),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 _menuCard([
                   _MenuItem(
                     'Mes informations',
@@ -446,16 +592,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     () => _open(_ProfilePage.usage),
                   ),
                   _MenuItem(
-                    'Mes favoris',
-                    TvChapIcons.heart,
-                    () => widget.onOpenTab(2),
-                  ),
-                  _MenuItem(
-                    'Mon historique',
-                    TvChapIcons.history,
-                    () => widget.onOpenTab(3),
-                  ),
-                  _MenuItem(
                     'Paramètres',
                     TvChapIcons.settings,
                     () => _open(_ProfilePage.settings),
@@ -476,24 +612,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _requestDeletion,
                   ),
                 ]),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 SizedBox(
                   height: 48,
                   child: OutlinedButton.icon(
                     onPressed: _logout,
-                    icon: const TvChapIcon(
-                      TvChapIcons.logOut,
-                      color: _profileBlue,
-                    ),
-                    label: const Text('Se déconnecter'),
+                    icon: TvChapIcon(TvChapIcons.logOut, color: _profileBlue),
+                    label: Text('Se déconnecter'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _profileBlue,
-                      backgroundColor: const Color(0xFFE8EDF8),
+                      backgroundColor: _profilePale,
                       side: BorderSide.none,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(13),
                       ),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                      textStyle: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -509,19 +642,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     width: double.infinity,
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: _profileLine),
     ),
     child: Column(
       children: [
-        const CircleAvatar(
+        CircleAvatar(
           radius: 27,
           backgroundColor: _profilePale,
           child: TvChapIcon(TvChapIcons.user, color: _profileBlue, size: 25),
         ),
-        const SizedBox(height: 12),
-        const Text(
+        SizedBox(height: 12),
+        Text(
           'Vous naviguez en invité',
           style: TextStyle(
             color: _profileNavy,
@@ -529,13 +662,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
+        SizedBox(height: 6),
+        Text(
           'Connectez-vous pour accéder à votre profil, vos favoris et votre historique.',
           textAlign: TextAlign.center,
           style: TextStyle(color: _profileMuted, fontSize: 12, height: 1.45),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
           height: 44,
@@ -549,7 +682,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(13),
               ),
             ),
-            child: const Text('Se connecter'),
+            child: Text('Se connecter'),
           ),
         ),
       ],
@@ -572,8 +705,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         child: Row(
           children: [
-            _profileAvatar(size: 92, background: const Color(0xFFDCE4F3)),
-            const SizedBox(width: 12),
+            _profileAvatar(size: 92, background: _profilePale),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,37 +715,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     name?.isNotEmpty == true ? name! : 'Utilisateur TVChap',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
                       color: _profileNavy,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   Text(
                     email,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: _profileNavy),
+                    style: TextStyle(fontSize: 12, color: _profileNavy),
                   ),
-                  const SizedBox(height: 5),
+                  SizedBox(height: 5),
                   Row(
                     children: [
-                      const TvChapIcon(
+                      TvChapIcon(
                         TvChapIcons.phone,
                         size: 13,
                         color: _profileMuted,
                       ),
-                      const SizedBox(width: 5),
+                      SizedBox(width: 5),
                       Expanded(
                         child: Text(
                           phone,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: _profileNavy,
-                          ),
+                          style: TextStyle(fontSize: 12, color: _profileNavy),
                         ),
                       ),
                     ],
@@ -620,29 +750,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const TvChapIcon(
-              TvChapIcons.chevronRight,
-              color: _profileNavy,
-              size: 22,
-            ),
+            TvChapIcon(TvChapIcons.chevronRight, color: _profileNavy, size: 22),
           ],
         ),
       ),
     );
   }
 
-  Widget _profileAvatar({double size = 56, Color background = _profilePale}) =>
-      Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: TvChapIcon(
-          TvChapIcons.userFilled,
-          size: size * .52,
-          color: _profileBlue,
-        ),
-      );
+  Widget _profileAvatar({double size = 56, Color? background}) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: background ?? _profilePale,
+      shape: BoxShape.circle,
+    ),
+    alignment: Alignment.center,
+    child: TvChapIcon(
+      TvChapIcons.userFilled,
+      size: size * .52,
+      color: _profileBlue,
+    ),
+  );
 
   Map<String, dynamic>? get _activeSubscription {
     for (final subscription in _subscriptions) {
@@ -664,8 +792,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         height: 78,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [_profileBlue, _profileNavy],
+          gradient: LinearGradient(
+            colors: TvChapPalette.dark
+                ? const [Color(0xFF153B70), Color(0xFF0C2344)]
+                : [_profileBlue, _profileNavy],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -678,21 +808,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const TvChapIcon(
+                  TvChapIcon(
                     TvChapIcons.crown,
                     color: Color(0xFFFFC94A),
                     size: 25,
                   ),
-                  const SizedBox(height: 3),
-                  const TvChapIcon(
-                    TvChapIcons.clock,
-                    color: Colors.white,
-                    size: 17,
-                  ),
+                  SizedBox(height: 3),
+                  TvChapIcon(TvChapIcons.clock, color: Colors.white, size: 17),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,16 +826,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(
                     active ? 'Abonnement Actif' : 'Aucun abonnement actif',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Color(0xFF8FE59C),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     plan?['name'] as String? ?? 'Découvrez nos formules',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -718,13 +844,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (subscription?['expires_at'] != null) ...[
-                    const SizedBox(height: 1),
+                    SizedBox(height: 1),
                     Text(
                       'Expire le : ${_formatDate(subscription!['expires_at'] as String)}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ],
@@ -753,21 +876,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
-            const TvChapIcon(
-              TvChapIcons.chevronRight,
-              color: Colors.white,
-              size: 20,
-            ),
+            SizedBox(width: 4),
+            TvChapIcon(TvChapIcons.chevronRight, color: Colors.white, size: 20),
           ],
         ),
       ),
     );
   }
 
+  Widget _profilePreferencesSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const _SectionLabel('Informations complémentaires'),
+      SizedBox(height: 8),
+      _countryProfileField(),
+      SizedBox(height: 8),
+      _languageProfileField(),
+    ],
+  );
+
   Widget _menuCard(List<_MenuItem> items) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
@@ -776,7 +906,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         for (var i = 0; i < items.length; i++) ...[
           _menuRow(items[i]),
           if (i != items.length - 1)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 52),
               child: Divider(height: 1, color: _profileLine),
             ),
@@ -800,24 +930,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: TvChapIcon(item.icon, color: _profileNavy, size: 20),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Text(
                 item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileNavy,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const TvChapIcon(
-              TvChapIcons.chevronRight,
-              color: _profileNavy,
-              size: 19,
-            ),
+            TvChapIcon(TvChapIcons.chevronRight, color: _profileNavy, size: 19),
           ],
         ),
       ),
@@ -833,19 +959,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Center(
               child: Column(
                 children: [
-                  _profileAvatar(
-                    size: 100,
-                    background: const Color(0xFFE6EAF2),
-                  ),
-                  const SizedBox(height: 9),
-                  const Text(
+                  _profileAvatar(size: 100, background: _profilePale),
+                  SizedBox(height: 9),
+                  Text(
                     'Photo de profil',
                     style: TextStyle(color: _profileMuted, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             _profileField(
               'Nom complet',
               _nameController,
@@ -867,19 +990,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               fieldKey: 'phone',
               keyboardType: TextInputType.phone,
             ),
-            const SizedBox(height: 3),
-            const _SectionLabel('Informations complémentaires'),
-            const SizedBox(height: 9),
-            _countryProfileField(),
-            const SizedBox(height: 10),
-            _languageProfileField(),
           ],
         ),
       ),
       SafeArea(
         top: false,
         child: Container(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: AuthPrimaryButton(
             label: 'Enregistrer les modifications',
@@ -909,7 +1026,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(left: 2, bottom: 4),
               child: Text(
                 label,
-                style: const TextStyle(color: _profileMuted, fontSize: 11),
+                style: TextStyle(color: _profileMuted, fontSize: 11),
               ),
             ),
             AuthField(
@@ -929,13 +1046,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Container(
         constraints: const BoxConstraints(minHeight: 60),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: _profileLine)),
         ),
         child: Row(
           children: [
             TvChapIcon(icon, color: _profileNavy, size: 22),
-            const SizedBox(width: 14),
+            SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -943,14 +1060,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(color: _profileMuted, fontSize: 11),
+                    style: TextStyle(color: _profileMuted, fontSize: 11),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     controller.text.isEmpty ? 'Non renseigné' : controller.text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileNavy,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -986,7 +1103,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             )
             .toList(),
-        onChanged: (value) => setState(() => _countryId = value),
+        onChanged: (value) {
+          if (value != null) {
+            _saveProfilePreference('preferred_country_id', value);
+          }
+        },
       );
     }
     return InkWell(
@@ -996,14 +1117,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           border: Border.all(color: _profileLine),
           borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
-            const TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
-            const SizedBox(width: 12),
+            TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
+            SizedBox(width: 12),
             Expanded(
               child: Text(
                 country == null
@@ -1016,11 +1137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            const TvChapIcon(
-              TvChapIcons.chevronDown,
-              color: _profileMuted,
-              size: 18,
-            ),
+            TvChapIcon(TvChapIcons.chevronDown, color: _profileMuted, size: 18),
           ],
         ),
       ),
@@ -1039,7 +1156,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           DropdownMenuItem(value: 'fr', child: Text('Français')),
           DropdownMenuItem(value: 'en', child: Text('English')),
         ],
-        onChanged: (value) => setState(() => _language = value ?? 'fr'),
+        onChanged: (value) {
+          if (value != null) {
+            _saveProfilePreference('preferred_language', value);
+          }
+        },
       );
     }
     return InkWell(
@@ -1049,26 +1170,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         height: 50,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           border: Border.all(color: _profileLine),
           borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           children: [
-            const TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
-            const SizedBox(width: 12),
+            TvChapIcon(TvChapIcons.globe, color: _profileNavy, size: 20),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Langue préférée',
                     style: TextStyle(color: _profileMuted, fontSize: 10),
                   ),
                   Text(
                     _language == 'fr' ? 'Français' : 'English',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileNavy,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1077,11 +1198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const TvChapIcon(
-              TvChapIcons.chevronDown,
-              color: _profileMuted,
-              size: 18,
-            ),
+            TvChapIcon(TvChapIcons.chevronDown, color: _profileMuted, size: 18),
           ],
         ),
       ),
@@ -1102,18 +1219,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: TvChapPalette.surface,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: authBorder, width: 1.1),
+      borderSide: BorderSide(color: authBorder, width: 1.1),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: authBorder, width: 1.1),
+      borderSide: BorderSide(color: authBorder, width: 1.1),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: authBlue, width: 1.4),
+      borderSide: BorderSide(color: authBlue, width: 1.4),
     ),
   );
 
@@ -1130,20 +1247,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         else
           _activeSubscriptionHero(active, activePlan),
         if (active != null) ...[
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           _remainingSubscriptionCard(active['expires_at'] as String?),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             height: 46,
             child: FilledButton.icon(
               onPressed: _showPlanOptions,
-              icon: const TvChapIcon(
+              icon: TvChapIcon(
                 TvChapIcons.refresh,
                 color: Colors.white,
                 size: 19,
               ),
-              label: const Text('Renouveler mon abonnement'),
+              label: Text('Renouveler mon abonnement'),
               style: FilledButton.styleFrom(
                 backgroundColor: _profileBlue,
                 shape: RoundedRectangleBorder(
@@ -1152,8 +1269,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 18),
-          const Text(
+          SizedBox(height: 18),
+          Text(
             'Détails de l’abonnement',
             style: TextStyle(
               color: _profileNavy,
@@ -1161,35 +1278,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           _subscriptionDetails(active, activePlan),
         ],
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: _showPlanOptions,
-          icon: const TvChapIcon(
-            TvChapIcons.wallet,
-            color: _profileBlue,
-            size: 19,
-          ),
-          label: const Text('Voir tous les forfaits'),
+          icon: TvChapIcon(TvChapIcons.wallet, color: _profileBlue, size: 19),
+          label: Text('Voir tous les forfaits'),
           style: OutlinedButton.styleFrom(
             foregroundColor: _profileBlue,
             minimumSize: const Size.fromHeight(46),
-            side: const BorderSide(color: _profileBlue),
+            side: BorderSide(color: _profileBlue),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(13),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         _sectionHeader(
           'Historique de mes abonnements',
           action: 'Voir tout',
           onTap: () =>
               _showMessage('Tous les abonnements disponibles sont affichés.'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         if (_subscriptions.isEmpty)
           _emptyCard(
             'Aucun abonnement',
@@ -1198,13 +1311,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           )
         else
           ..._subscriptions.map(_subscriptionTile),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         _sectionHeader(
           'Mes paiements',
           action: 'Voir tout',
           onTap: () => _open(_ProfilePage.payments),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         if (_payments.isEmpty)
           _emptyCard(
             'Aucun paiement',
@@ -1228,7 +1341,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
     child: Row(
       children: [
-        const CircleAvatar(
+        CircleAvatar(
           radius: 33,
           backgroundColor: Color(0xFFD8F5DF),
           child: TvChapIcon(
@@ -1237,7 +1350,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             size: 31,
           ),
         ),
-        const SizedBox(width: 13),
+        SizedBox(width: 13),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1251,7 +1364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: const Color(0xFF70E99A),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text(
+                child: Text(
                   'Abonnement actif',
                   style: TextStyle(
                     color: Color(0xFF064A2A),
@@ -1260,10 +1373,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 5),
+              SizedBox(height: 5),
               Text(
                 plan?['name'] as String? ?? 'Formule active',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileNavy,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
@@ -1271,25 +1384,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Text(
                 '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileNavy,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Row(
                 children: [
-                  const TvChapIcon(
+                  TvChapIcon(
                     TvChapIcons.calendar,
                     color: _profileNavy,
                     size: 16,
                   ),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Expire le : ${_formatDate(subscription['expires_at'] as String?)}',
-                      style: const TextStyle(color: _profileNavy, fontSize: 12),
+                      style: TextStyle(color: _profileNavy, fontSize: 12),
                     ),
                   ),
                 ],
@@ -1307,7 +1420,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 13),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       border: Border.all(color: _profileLine),
       borderRadius: BorderRadius.circular(14),
     ),
@@ -1351,18 +1464,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) => Container(
     constraints: const BoxConstraints(minHeight: 42),
     decoration: BoxDecoration(
-      border: isLast
-          ? null
-          : const Border(bottom: BorderSide(color: _profileLine)),
+      border: isLast ? null : Border(bottom: BorderSide(color: _profileLine)),
     ),
     child: Row(
       children: [
         TvChapIcon(icon, color: _profileNavy, size: 18),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(color: _profileNavy, fontSize: 13),
+            style: TextStyle(color: _profileNavy, fontSize: 13),
           ),
         ),
         Flexible(
@@ -1371,7 +1482,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             textAlign: TextAlign.end,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: _profileNavy,
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -1392,7 +1503,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 36,
               backgroundColor: Color(0xFFDCEBDD),
               child: TvChapIcon(
@@ -1401,8 +1512,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 size: 34,
               ),
             ),
-            const SizedBox(width: 14),
-            const Expanded(
+            SizedBox(width: 14),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1424,14 +1535,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
           height: 46,
           child: FilledButton(
             onPressed: _showPlanOptions,
             style: FilledButton.styleFrom(backgroundColor: _profileBlue),
-            child: const Text('Découvrir les formules'),
+            child: Text('Découvrir les formules'),
           ),
         ),
       ],
@@ -1446,9 +1557,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
     child: Row(
       children: [
-        const TvChapIcon(TvChapIcons.clock, color: _profileBlue, size: 22),
-        const SizedBox(width: 10),
-        const Expanded(
+        TvChapIcon(TvChapIcons.clock, color: _profileBlue, size: 22),
+        SizedBox(width: 10),
+        Expanded(
           child: Text(
             'Temps restant',
             style: TextStyle(color: _profileNavy, fontSize: 13),
@@ -1456,18 +1567,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         Text(
           _remainingDuration(expiresAt),
-          style: const TextStyle(
+          style: TextStyle(
             color: _profileNavy,
             fontSize: 15,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(width: 8),
-        const TvChapIcon(
-          TvChapIcons.chevronRight,
-          color: _profileNavy,
-          size: 18,
-        ),
+        SizedBox(width: 8),
+        TvChapIcon(TvChapIcons.chevronRight, color: _profileNavy, size: 18),
       ],
     ),
   );
@@ -1509,7 +1616,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 130,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   colors: [
                     Color(0xFF1D4F99),
                     Color(0xFF123D7D),
@@ -1553,8 +1660,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         width: 145,
                         fit: BoxFit.contain,
                       ),
-                      const SizedBox(height: 1),
-                      const Text(
+                      SizedBox(height: 1),
+                      Text(
                         'Un accès simple, rapide et économique\nà vos chaînes préférées !',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -1571,8 +1678,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
+            SizedBox(height: 12),
+            Text(
               'Nos forfaits',
               style: TextStyle(
                 color: _profileNavy,
@@ -1580,7 +1687,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             ..._plans.map(_planOptionTile),
           ],
         ),
@@ -1591,7 +1698,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onPressed: _selectedPlan == null
             ? null
             : () => setState(() {
-                _selectedPaymentMethod ??= _paymentProviders.first['code'];
+                _selectedPaymentMethod ??=
+                    _availablePaymentProviders.firstOrNull?['code'];
                 _page = _ProfilePage.payment;
               }),
       ),
@@ -1615,7 +1723,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: selected ? _profileBlue : _profileLine,
@@ -1638,7 +1746,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               size: 21,
               color: _profileBlue,
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1650,7 +1758,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           plan['name'] as String? ?? 'Forfait TVChap',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _profileNavy,
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1661,7 +1769,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   Text(
                     durationLabel,
-                    style: const TextStyle(color: _profileMuted, fontSize: 11),
+                    style: TextStyle(color: _profileMuted, fontSize: 11),
                   ),
                 ],
               ),
@@ -1679,7 +1787,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       color: _profileBlue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Le plus rapide',
                       style: TextStyle(
                         color: Colors.white,
@@ -1693,13 +1801,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Text(
                       '${_formatAmount(plan['price_amount'])} ${_currencyLabel(plan['currency'])}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _profileNavy,
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     TvChapIcon(
                       selected
                           ? TvChapIcons.radioChecked
@@ -1724,8 +1832,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
           children: [
             _paymentSummaryCard(),
-            const SizedBox(height: 18),
-            const Text(
+            SizedBox(height: 18),
+            Text(
               '1. Choisissez un moyen de paiement',
               style: TextStyle(
                 color: _profileNavy,
@@ -1733,13 +1841,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 8),
-            ..._paymentProviders.map(_paymentProviderTile),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
+            if (_availablePaymentProviders.isEmpty)
+              _emptyCard(
+                'Aucun moyen de paiement disponible',
+                'Aucun prestataire actif n’est configuré pour le pays de votre profil. Mettez votre pays à jour ou réessayez plus tard.',
+                TvChapIcons.creditCard,
+              )
+            else
+              ..._availablePaymentProviders.map(_paymentProviderTile),
+            SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF1FF),
+                color: TvChapPalette.infoSurface,
                 borderRadius: BorderRadius.circular(15),
               ),
               child: Row(
@@ -1747,12 +1862,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: _profileBlue,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: const TvChapIcon(
+                    child: TvChapIcon(
                       TvChapIcons.lock,
                       color: Colors.white,
                       size: 23,
@@ -1788,12 +1903,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _flowFooterButton(
         label: 'Payer maintenant',
         icon: TvChapIcons.lock,
-        onPressed: _selectedPaymentMethod == null
+        onPressed:
+            _selectedPaymentMethod == null || _availablePaymentProviders.isEmpty
             ? null
-            : () {
-                widget.onImmersiveSubpageChanged(true);
-                setState(() => _page = _ProfilePage.paymentInstructions);
-              },
+            : _startPaymentCheckout,
       ),
       _flowFooterButton(
         label: 'Retour',
@@ -1815,7 +1928,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Détails du paiement',
             style: TextStyle(
               color: _profileNavy,
@@ -1823,26 +1936,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 20,
-                backgroundColor: Color(0xFFDDF4E4),
+                  backgroundColor: TvChapPalette.successSurface,
                 child: TvChapIcon(TvChapIcons.crown, color: Color(0xFF168B4D)),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Forfait sélectionné',
                       style: TextStyle(color: _profileMuted, fontSize: 12),
                     ),
                     Text(
                       '${plan?['name'] ?? 'Forfait'} (${_planDurationShort(plan)})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _profileNavy,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1852,7 +1965,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Text(
                 '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileNavy,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1885,7 +1998,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         margin: const EdgeInsets.only(bottom: 7),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
             color: selected ? _profileBlue : _profileLine,
@@ -1910,21 +2023,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: asset == null
-                  ? const TvChapIcon(
+                  ? TvChapIcon(
                       TvChapIcons.creditCard,
                       color: _profileBlue,
                       size: 30,
                     )
                   : Image.asset(asset, fit: BoxFit.contain),
             ),
-            const SizedBox(width: 11),
+            SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     provider['name'] ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileNavy,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1932,7 +2045,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   Text(
                     provider['subtitle'] ?? '',
-                    style: const TextStyle(color: _profileMuted, fontSize: 12),
+                    style: TextStyle(color: _profileMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -1952,11 +2065,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final provider = _selectedProvider;
     final asset = provider?['asset'];
     final logo = asset == null
-        ? const TvChapIcon(
-            TvChapIcons.creditCard,
-            color: _profileBlue,
-            size: 56,
-          )
+        ? TvChapIcon(TvChapIcons.creditCard, color: _profileBlue, size: 56)
         : Image.asset(asset, width: 60, height: 60, fit: BoxFit.contain);
     final plan = _selectedPlan;
     return Column(
@@ -1972,7 +2081,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     height: 62,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: TvChapPalette.surface,
                       borderRadius: BorderRadius.circular(13),
                       boxShadow: const [
                         BoxShadow(
@@ -1984,36 +2093,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     child: Center(child: logo),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           provider?['name'] ?? 'Paiement',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _profileNavy,
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Paiement rapide et sécurisé',
                           style: TextStyle(color: _profileNavy, fontSize: 12),
                         ),
                         Text(
                           'via ${provider?['name'] ?? 'ce moyen de paiement'}.',
-                          style: const TextStyle(
-                            color: _profileNavy,
-                            fontSize: 11,
-                          ),
+                          style: TextStyle(color: _profileNavy, fontSize: 11),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -2022,20 +2128,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'Montant à payer',
                       style: TextStyle(color: _profileNavy, fontSize: 12),
                     ),
-                    const SizedBox(height: 3),
+                    SizedBox(height: 3),
                     Text(
                       '${_formatAmount(plan?['price_amount'])} ${_currencyLabel(plan?['currency'])}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _profileNavy,
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     _smallPill(
                       'Forfait : ${plan?['name'] ?? 'TVChap'} (${_planDurationShort(plan)})',
                       TvChapIcons.calendar,
@@ -2043,8 +2149,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              const Text(
+              SizedBox(height: 14),
+              Text(
                 'Étapes de paiement',
                 style: TextStyle(
                   color: _profileNavy,
@@ -2052,11 +2158,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               _paymentStep(
                 '1',
                 'Lancez la demande de paiement',
-                'Le parcours du prestataire sera ouvert dès que son service sera connecté.',
+                _pendingPaymentInstructions?.trim().isNotEmpty == true
+                    ? _pendingPaymentInstructions!.trim()
+                    : 'Une demande en attente a été créée auprès du backend TVChap.',
               ),
               _paymentStep(
                 '2',
@@ -2077,10 +2185,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF6E4),
+              color: TvChapPalette.warningSurface,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     TvChapIcon(
                       TvChapIcons.info,
@@ -2090,9 +2198,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Le paiement n’est pas encore relié au prestataire. Aucun prélèvement ne sera effectué depuis cet écran.',
+                        'Votre transaction reste en attente tant que le prestataire n’a pas confirmé le paiement. TVChap ne valide pas le paiement depuis le mobile.',
                         style: TextStyle(
-                          color: Color(0xFF715000),
+                      color: TvChapPalette.warningText,
                           fontSize: 11,
                         ),
                       ),
@@ -2109,18 +2217,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: double.infinity,
             height: 44,
             child: OutlinedButton.icon(
-              onPressed: () => _showMessage(
-                'Aucune transaction n’est en attente de vérification.',
-              ),
-              icon: const TvChapIcon(
+              onPressed: _refreshPendingPayment,
+              icon: TvChapIcon(
                 TvChapIcons.refresh,
                 color: _profileBlue,
                 size: 18,
               ),
-              label: const Text('J’ai déjà payé'),
+              label: Text('J’ai déjà payé'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _profileBlue,
-                side: const BorderSide(color: _profileBlue),
+                side: BorderSide(color: _profileBlue),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(13),
                 ),
@@ -2132,7 +2238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onPressed: () => _showMessage(
             'Contactez le support TVChap pour obtenir de l’aide sur votre paiement.',
           ),
-          child: const Text('Besoin d’aide ?'),
+          child: Text('Besoin d’aide ?'),
         ),
       ],
     );
@@ -2156,7 +2262,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 backgroundColor: _profileBlue,
                 child: Text(
                   number,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -2174,7 +2280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-        const SizedBox(width: 9),
+        SizedBox(width: 9),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 13),
@@ -2183,16 +2289,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _profileNavy,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                SizedBox(height: 3),
                 Text(
                   description,
-                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                  style: TextStyle(color: _profileMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -2212,10 +2318,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         TvChapIcon(icon, size: 15, color: _profileBlue),
-        const SizedBox(width: 6),
+        SizedBox(width: 6),
         Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             color: _profileNavy,
             fontSize: 11,
             fontWeight: FontWeight.w600,
@@ -2242,7 +2348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: Text(label),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _profileBlue,
-                side: const BorderSide(color: _profileLine),
+                side: BorderSide(color: _profileLine),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(13),
                 ),
@@ -2274,13 +2380,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       margin: const EdgeInsets.only(bottom: 7),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TvChapPalette.surface,
         border: Border.all(color: _profileLine),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 21,
             backgroundColor: _profilePale,
             child: TvChapIcon(
@@ -2289,21 +2395,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               size: 20,
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   plan['name'] as String? ?? 'Abonnement TVChap',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _profileNavy,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   '$startDate – $expiryDate',
-                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                  style: TextStyle(color: _profileMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -2339,7 +2445,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TvChapPalette.surface,
         border: Border.all(color: _profileLine),
         borderRadius: BorderRadius.circular(13),
       ),
@@ -2354,32 +2460,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(9),
             ),
             child: provider?['asset'] == null
-                ? const TvChapIcon(
+                ? TvChapIcon(
                     TvChapIcons.creditCard,
                     color: _profileBlue,
                     size: 28,
                   )
                 : Image.asset(provider!['asset']!, fit: BoxFit.contain),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   item['plan_name'] as String? ?? 'Paiement TVChap',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _profileNavy,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   '$date • ${item['payment_method'] ?? item['provider_code'] ?? ''}',
-                  style: const TextStyle(color: _profileMuted, fontSize: 12),
+                  style: TextStyle(color: _profileMuted, fontSize: 12),
                 ),
                 Text(
                   '${_formatAmount(item['amount'])} ${item['currency'] ?? 'XOF'}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _profileNavy,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -2412,20 +2518,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           '${_formatBytes(totalBytes)} utilisés sur ${_history.length} lectures',
           TvChapIcons.barChart,
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: 14),
         _statRow(
           'Temps de visionnage',
           _formatDuration(totalSeconds),
           TvChapIcons.clock,
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         _statRow(
           'Historique des lectures',
           '${_history.length} chaînes',
           TvChapIcons.liveTv,
         ),
-        const SizedBox(height: 12),
-        const Text(
+        SizedBox(height: 12),
+        Text(
           'Le volume consommé est calculé à partir des données de lecture remontées par le serveur.',
           style: TextStyle(color: _profileMuted, fontSize: 12, height: 1.4),
         ),
@@ -2465,34 +2571,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const TvChapIcon(TvChapIcons.bell, color: _profileBlue, size: 21),
-            const SizedBox(width: 10),
+            TvChapIcon(TvChapIcons.bell, color: _profileBlue, size: 21),
+            SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     item['title'] as String? ?? 'Notification',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileNavy,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: 4),
                   Text(
                     item['body'] as String? ?? '',
-                    style: const TextStyle(color: _profileMuted, fontSize: 13),
+                    style: TextStyle(color: _profileMuted, fontSize: 13),
                   ),
-                  const SizedBox(height: 5),
+                  SizedBox(height: 5),
                   Text(
                     _formatDate(item['created_at'] as String?),
-                    style: const TextStyle(color: _profileMuted, fontSize: 11),
+                    style: TextStyle(color: _profileMuted, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            if (!read)
-              const CircleAvatar(radius: 4, backgroundColor: _profileBlue),
+            if (!read) CircleAvatar(radius: 4, backgroundColor: _profileBlue),
           ],
         ),
       ),
@@ -2508,6 +2613,78 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       if (!mounted) return;
       setState(() => item['read_at'] = DateTime.now().toIso8601String());
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  Future<void> _saveNotificationPreference(String key, bool enabled) async {
+    final previous = _notificationPreferences[key] ?? true;
+    setState(
+      () => _notificationPreferences = {
+        ..._notificationPreferences,
+        key: enabled,
+      },
+    );
+    try {
+      final result =
+          await widget.api.patch(
+                'users/me/notification-preferences',
+                body: {key: enabled},
+                bearerToken: _token,
+              )
+              as Map<String, dynamic>;
+      if (mounted) {
+        setState(
+          () => _notificationPreferences = Map<String, bool>.from(
+            result.map((field, value) => MapEntry(field, value == true)),
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (mounted) {
+        setState(
+          () => _notificationPreferences = {
+            ..._notificationPreferences,
+            key: previous,
+          },
+        );
+        _showMessage(error.message);
+      }
+    }
+  }
+
+  Future<void> _revokeDevice(Map<String, dynamic> device) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Déconnecter cet appareil ?'),
+        content: Text('Cet appareil sera retiré de votre compte TVChap.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('Déconnecter'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await widget.api.delete(
+        'users/me/devices/${device['id']}',
+        bearerToken: _token,
+      );
+      if (!mounted) return;
+      setState(
+        () => _devices = _devices
+            .where((item) => item['id'] != device['id'])
+            .toList(growable: false),
+      );
+      _showMessage('Appareil déconnecté.');
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
     }
@@ -2530,13 +2707,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
     child: Row(
       children: [
-        const CircleAvatar(
+        CircleAvatar(
           backgroundColor: _profilePale,
           child: TvChapIcon(
             TvChapIcons.smartphone,
@@ -2544,21 +2721,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
             size: 20,
           ),
         ),
-        const SizedBox(width: 11),
+        SizedBox(width: 11),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 _platformName(item['platform'] as String? ?? ''),
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileNavy,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               Text(
                 'Dernière activité : ${_formatDate(item['last_seen_at'] as String?)}',
-                style: const TextStyle(color: _profileMuted, fontSize: 12),
+                style: TextStyle(color: _profileMuted, fontSize: 12),
               ),
             ],
           ),
@@ -2567,37 +2744,121 @@ class _ProfileScreenState extends State<ProfileScreen> {
           item['is_active'] == true ? 'Actif' : 'Inactif',
           item['is_active'] == true,
         ),
+        IconButton(
+          tooltip: 'Déconnecter cet appareil',
+          onPressed: () => _revokeDevice(item),
+          icon: TvChapIcon(TvChapIcons.logOut, color: _profileBlue, size: 19),
+        ),
       ],
     ),
   );
 
-  Widget _buildSettingsPage() => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      _menuCard([
-        _MenuItem(
-          'Modifier mon profil',
-          TvChapIcons.user,
-          () => _open(_ProfilePage.edit),
+  Widget _buildSettingsPage() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final mutedText = dark ? const Color(0xFFB4C0D3) : _profileMuted;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _menuCard([
+          _MenuItem(
+            'Modifier mon profil',
+            TvChapIcons.user,
+            () => _open(_ProfilePage.edit),
+          ),
+          _MenuItem(
+            'Gérer les notifications',
+            TvChapIcons.bell,
+            () => _open(_ProfilePage.notifications),
+          ),
+          _MenuItem(
+            'Appareils connectés',
+            TvChapIcons.smartphone,
+            () => _open(_ProfilePage.devices),
+          ),
+        ]),
+        SizedBox(height: 14),
+        const _SectionLabel('Apparence'),
+        SizedBox(height: 6),
+        Card(
+          color: dark ? const Color(0xFF172235) : Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+            side: BorderSide(color: _profileLine),
+          ),
+          child: SwitchListTile.adaptive(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            secondary: TvChapIcon(
+              TvChapIcons.palette,
+              color: _profileBlue,
+              size: 20,
+            ),
+            title: Text(
+              'Thème sombre',
+              style: TextStyle(
+                color: dark ? const Color(0xFFF4F7FF) : _profileNavy,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              AppThemePreference.instance.isDarkMode ? 'Activé' : 'Désactivé',
+              style: TextStyle(color: mutedText, fontSize: 11),
+            ),
+            value: AppThemePreference.instance.isDarkMode,
+            activeTrackColor: _profileBlue,
+            onChanged: AppThemePreference.instance.setDarkMode,
+          ),
         ),
-        _MenuItem(
-          'Gérer les notifications',
-          TvChapIcons.bell,
-          () => _open(_ProfilePage.notifications),
+        SizedBox(height: 14),
+        const _SectionLabel('Notifications'),
+        SizedBox(height: 6),
+        Card(
+          color: dark ? const Color(0xFF172235) : Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+            side: BorderSide(color: _profileLine),
+          ),
+          child: Column(
+            children: [
+              _preferenceSwitch('push_enabled', 'Notifications push'),
+              _preferenceSwitch('email_enabled', 'Notifications par e-mail'),
+              _preferenceSwitch(
+                'payment_updates',
+                'Mises à jour des paiements',
+              ),
+              _preferenceSwitch(
+                'subscription_updates',
+                'Mises à jour des abonnements',
+              ),
+              _preferenceSwitch('new_channels', 'Nouvelles chaînes'),
+              _preferenceSwitch('platform_news', 'Actualités TVChap'),
+            ],
+          ),
         ),
-        _MenuItem(
-          'Appareils connectés',
-          TvChapIcons.smartphone,
-          () => _open(_ProfilePage.devices),
-        ),
-      ]),
-      const SizedBox(height: 14),
-      _emptyCard(
-        'Langue préférée',
-        _language == 'fr' ? 'Français' : 'English',
-        TvChapIcons.globe,
+        SizedBox(height: 14),
+      ],
+    );
+  }
+
+  Widget _preferenceSwitch(String key, String title) => SwitchListTile.adaptive(
+    dense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+    title: Text(
+      title,
+      style: TextStyle(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFFF4F7FF)
+            : _profileNavy,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
       ),
-    ],
+    ),
+    value: _notificationPreferences[key] ?? true,
+    activeTrackColor: _profileBlue,
+    onChanged: (enabled) => _saveNotificationPreference(key, enabled),
   );
 
   Widget _sectionHeader(String title, {String? action, VoidCallback? onTap}) =>
@@ -2606,7 +2867,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 color: _profileNavy,
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
@@ -2618,7 +2879,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPressed: onTap,
               child: Text(
                 action,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _profileBlue,
                   fontWeight: FontWeight.w700,
                 ),
@@ -2647,7 +2908,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: TvChapPalette.surface,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: _profileLine),
         ),
@@ -2657,22 +2918,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               backgroundColor: _profilePale,
               child: TvChapIcon(icon, color: _profileBlue, size: 20),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileNavy,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: 3),
                   Text(
                     description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _profileMuted,
                       fontSize: 12,
                       height: 1.35,
@@ -2688,29 +2949,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _statRow(String label, String value, TvChapIcons icon) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _profileLine),
     ),
     child: Row(
       children: [
         TvChapIcon(icon, color: _profileBlue, size: 20),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              color: _profileNavy,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: _profileNavy, fontWeight: FontWeight.w600),
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
-            color: _profileNavy,
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(color: _profileNavy, fontWeight: FontWeight.w800),
         ),
       ],
     ),
@@ -2720,14 +2975,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const TvChapIcon(TvChapIcons.cloudOff, color: _profileMuted, size: 36),
-        const SizedBox(height: 10),
+        TvChapIcon(TvChapIcons.cloudOff, color: _profileMuted, size: 36),
+        SizedBox(height: 10),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _profileMuted),
+          style: TextStyle(color: _profileMuted),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+        TextButton(onPressed: onRetry, child: Text('Réessayer')),
       ],
     ),
   );
@@ -2812,8 +3067,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     label,
-    style: const TextStyle(
-      color: _profileNavy,
+    style: TextStyle(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFFF4F7FF)
+          : _profileNavy,
       fontSize: 17,
       fontWeight: FontWeight.w800,
     ),

@@ -112,7 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
@@ -134,25 +134,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Connexion',
                         style: TextStyle(
-                          color: Color(0xFF101D36),
+                          color: authNavy,
                           fontSize: 25,
                           height: 1.12,
                           letterSpacing: -.7,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      const Text(
+                      SizedBox(height: 5),
+                      Text(
                         'Accédez à votre compte',
-                        style: TextStyle(
-                          color: Color(0xFF17243C),
-                          fontSize: 16,
-                        ),
+                        style: TextStyle(color: authHint, fontSize: 16),
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: 24),
                       AuthField(
                         controller: _identifier,
                         hint: 'Adresse e-mail ou téléphone',
@@ -177,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 14),
+                      SizedBox(height: 14),
                       AuthField(
                         controller: _password,
                         hint: 'Mot de passe',
@@ -192,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? 'Saisissez votre mot de passe'
                             : null,
                       ),
-                      const SizedBox(height: 9),
+                      SizedBox(height: 9),
                       SizedBox(
                         height: 51,
                         child: Row(
@@ -204,15 +201,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onChanged: null,
                                 activeColor: authBlue,
                                 checkColor: Colors.white,
-                                side: const BorderSide(color: authBorder),
+                                side: BorderSide(color: authBorder),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(13),
                                 ),
                                 visualDensity: VisualDensity.compact,
                               ),
                             ),
-                            const SizedBox(width: 5),
-                            const Expanded(
+                            SizedBox(width: 5),
+                            Expanded(
                               child: Text(
                                 'Rester connecté sur cet appareil',
                                 style: TextStyle(color: authNavy, fontSize: 12),
@@ -233,24 +230,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      SizedBox(height: 18),
                       AuthPrimaryButton(
                         label: 'Se connecter',
                         loading: _submitting,
                         onPressed: _submitting ? null : _login,
                       ),
-                      const SizedBox(height: 24),
+                      SizedBox(height: 24),
                       Center(
                         child: Wrap(
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
+                            Text(
                               'Vous n’avez pas de compte ? ',
-                              style: TextStyle(
-                                color: Color(0xFF101D36),
-                                fontSize: 12,
-                              ),
+                              style: TextStyle(color: authNavy, fontSize: 12),
                             ),
                             GestureDetector(
                               onTap: _openRegister,
@@ -262,24 +256,24 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 15),
+                      SizedBox(height: 15),
                       SizedBox(
                         width: double.infinity,
                         height: 46,
                         child: TextButton.icon(
                           onPressed: _continueAsGuest,
-                          icon: const TvChapIcon(
+                          icon: TvChapIcon(
                             TvChapIcons.arrowForward,
                             color: authBlue,
                             size: 18,
                           ),
-                          label: const Text('Continuer sans compte'),
+                          label: Text('Continuer sans compte'),
                           style: TextButton.styleFrom(
                             foregroundColor: authBlue,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(13),
                             ),
-                            textStyle: const TextStyle(
+                            textStyle: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),

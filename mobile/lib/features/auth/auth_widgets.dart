@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_palette.dart';
 
-const authNavy = Color(0xFF102A55);
-const authBlue = Color(0xFF173D78);
-const authHint = Color(0xFF687794);
-const authBorder = Color(0xFFC7D0E0);
+Color get authNavy => TvChapPalette.text;
+Color get authBlue => TvChapPalette.primary;
+Color get authHint => TvChapPalette.muted;
+Color get authBorder => TvChapPalette.outline;
 
 class AuthBackground extends StatelessWidget {
   const AuthBackground({required this.image, super.key});
@@ -18,6 +19,7 @@ class AuthBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Image.asset(image, fit: BoxFit.cover),
+        if (TvChapPalette.dark) const ColoredBox(color: Color(0x9907101F)),
         SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) => Stack(
@@ -26,11 +28,11 @@ class AuthBackground extends StatelessWidget {
                   top: constraints.maxHeight * .235,
                   left: 24,
                   right: 24,
-                  child: const Text(
+                  child: Text(
                     'La télévision en direct,\npartout avec vous',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Color(0xFF10213F),
+                      color: TvChapPalette.text,
                       fontSize: 14,
                       height: 1.2,
                       fontStyle: FontStyle.italic,
@@ -63,11 +65,11 @@ class AuthBackButton extends StatelessWidget {
         onTap: onPressed,
         child: Center(
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Color(0xFFE7EBF5),
+            decoration: BoxDecoration(
+              color: TvChapPalette.surfaceRaised,
               shape: BoxShape.circle,
             ),
-            child: const SizedBox(
+            child: SizedBox(
               width: 38,
               height: 38,
               child: Center(
@@ -127,12 +129,12 @@ class AuthField extends StatelessWidget {
       textInputAction: textInputAction,
       autofillHints: autofillHints,
       textCapitalization: textCapitalization,
-      style: const TextStyle(color: authNavy, fontSize: 15),
+      style: TextStyle(color: authNavy, fontSize: 15),
       cursorColor: authBlue,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: authHint, fontSize: 14),
-        errorStyle: const TextStyle(
+        hintStyle: TextStyle(color: authHint, fontSize: 14),
+        errorStyle: TextStyle(
           color: Colors.transparent,
           fontSize: 0,
           height: 0,
@@ -170,27 +172,27 @@ class AuthField extends StatelessWidget {
                 ),
               ),
         filled: true,
-        fillColor: const Color(0x12FFFFFF),
+        fillColor: TvChapPalette.field,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: authBorder),
+          borderSide: BorderSide(color: authBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: authBorder, width: 1.1),
+          borderSide: BorderSide(color: authBorder, width: 1.1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: authBlue, width: 1.4),
+          borderSide: BorderSide(color: authBlue, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: authBorder, width: 1.1),
+          borderSide: BorderSide(color: authBorder, width: 1.1),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: authBlue, width: 1.4),
+          borderSide: BorderSide(color: authBlue, width: 1.4),
         ),
       ),
     ),
@@ -245,12 +247,9 @@ class AuthPrimaryButton extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   TvChapIcon(icon, color: Colors.white, size: 20),
                 ],
               ),
@@ -260,9 +259,9 @@ class AuthPrimaryButton extends StatelessWidget {
 }
 
 TextStyle authLinkStyle({double fontSize = 14}) => TextStyle(
-  color: const Color(0xFF06377E),
+  color: TvChapPalette.primary,
   decoration: TextDecoration.underline,
-  decorationColor: const Color(0xFF06377E),
+  decorationColor: TvChapPalette.primary,
   fontSize: fontSize,
   fontWeight: FontWeight.w700,
 );
@@ -272,7 +271,7 @@ void showAuthMessage(BuildContext context, String message) {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
+        content: Text(message, style: TextStyle(color: Colors.white)),
         behavior: SnackBarBehavior.floating,
         backgroundColor: authNavy,
       ),

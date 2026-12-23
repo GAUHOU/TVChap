@@ -36,6 +36,12 @@ class SubscriptionPlanUpdate(BaseModel):
     sort_order: int | None = None
 
 
+class SubscriptionCheckoutCreate(BaseModel):
+    plan_id: UUID
+    provider_code: str = Field(min_length=2, max_length=48, pattern=r"^[a-z0-9_]+$")
+    idempotency_key: str = Field(min_length=8, max_length=128)
+
+
 class SubscriptionRead(BaseModel):
     id: UUID
     plan: SubscriptionPlanRead

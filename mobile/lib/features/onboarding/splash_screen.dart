@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/ui/tvchap_colors.dart';
+import '../../core/ui/tvchap_palette.dart';
 import '../auth/auth_state.dart';
 import '../auth/login_screen.dart';
 import '../catalog/catalog_screen.dart';
@@ -58,24 +59,26 @@ class _SplashScreenState extends State<SplashScreen> {
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F9FD),
+        backgroundColor: TvChapPalette.background,
         body: SizedBox.expand(
           child: Stack(
             fit: StackFit.expand,
             children: [
               Image.asset('assets/splash/splash.png', fit: BoxFit.cover),
+              if (TvChapPalette.dark)
+                const ColoredBox(color: Color(0x9907101F)),
               SafeArea(
                 child: LayoutBuilder(
                   builder: (context, constraints) => Column(
                     children: [
                       SizedBox(height: constraints.maxHeight * .475),
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(horizontal: 32),
                         child: Text(
                           'La télévision en direct,\npartout avec vous',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF10213F),
+                            color: TvChapPalette.text,
                             fontSize: 18,
                             height: 1.35,
                             fontWeight: FontWeight.w700,
@@ -83,20 +86,20 @@ class _SplashScreenState extends State<SplashScreen> {
                         ),
                       ),
                       const Spacer(),
-                      const SizedBox(
+                      SizedBox(
                         width: 31,
                         height: 31,
                         child: CircularProgressIndicator(
                           strokeWidth: 3,
-                          color: Color(0xFF183B73),
-                          backgroundColor: Color(0xFFCAD6E8),
+                          color: TvChapPalette.primary,
+                          backgroundColor: TvChapPalette.outline,
                         ),
                       ),
                       const SizedBox(height: 11),
-                      const Text(
+                      Text(
                         'Chargement en cours…',
                         style: TextStyle(
-                          color: Color(0xFF10213F),
+                          color: TvChapPalette.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),

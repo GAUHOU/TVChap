@@ -7,17 +7,19 @@ import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
 import '../../core/ui/tvchap_skeleton.dart';
 import '../../core/ui/tvchap_colors.dart';
+import '../../core/ui/tvchap_palette.dart';
 import '../player/player_screen.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
 import 'hero_mirror_carousel.dart';
 import '../profile/profile_screen.dart';
+import '../auth/auth_state.dart';
 
-const _navy = Color(0xFF102A55);
-const _blue = Color(0xFF183D77);
-const _page = Color(0xFFF7F8FC);
-const _line = Color(0xFFE4E8F1);
-const _muted = Color(0xFF687794);
+Color get _navy => TvChapPalette.text;
+Color get _blue => TvChapPalette.primary;
+Color get _page => TvChapPalette.background;
+Color get _line => TvChapPalette.outline;
+Color get _muted => TvChapPalette.muted;
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
@@ -49,6 +51,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
   List<Channel> _freeChannels = const [];
   List<Program> _programs = const [];
   final Set<String> _favoriteChannelIds = <String>{};
+  List<Channel> _favoriteChannels = const [];
+  List<Map<String, dynamic>> _watchHistory = const [];
+  bool _personalDataLoading = false;
+  String? _personalDataError;
   String? _countryCode;
   String? _categorySlug;
   String _search = '';
@@ -76,6 +82,123 @@ class _CatalogScreenState extends State<CatalogScreen> {
       if (mounted) FocusManager.instance.primaryFocus?.unfocus();
     });
     _loadCatalog();
+    _loadPersonalCatalogData();
+  }
+
+  Future<void> _loadPersonalCatalogData() async {
+    final token = AuthState.instance.accessToken;
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _favoriteChannels = const [];
+          _watchHistory = const [];
+          _favoriteChannelIds.clear();
+        });
+      }
+      return;
+    }
+    setState(() {
+      _personalDataLoading = true;
+      _personalDataError = null;
+    });
+    try {
+      final results = await Future.wait([
+        _api.get('users/me/favorites', bearerToken: token),
+        _api.get(
+          'users/me/history',
+          query: const {'limit': '100'},
+          bearerToken: token,
+        ),
+      ]);
+      final favorites = (results[0] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .map(Channel.fromJson)
+          .toList(growable: false);
+      final history = (results[1] as List<dynamic>)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+      if (!mounted) return;
+      setState(() {
+        _favoriteChannels = favorites;
+        _favoriteChannelIds
+          ..clear()
+          ..addAll(favorites.map((channel) => channel.id));
+        _watchHistory = history;
+      });
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _personalDataError = error.message);
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _personalDataError =
+              'Vos données personnelles n’ont pas pu être chargées.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _personalDataLoading = false);
+    }
+  }
+
+  Future<void> _setFavorite(Channel channel, bool isFavorite) async {
+    final token = AuthState.instance.accessToken;
+    if (token == null) {
+      _showMessage('Connectez-vous pour gérer vos favoris.');
+      return;
+    }
+    try {
+      if (isFavorite) {
+        await _api.put(
+          'users/me/favorites/${channel.id}',
+          body: const {},
+          bearerToken: token,
+        );
+      } else {
+        await _api.delete(
+          'users/me/favorites/${channel.id}',
+          bearerToken: token,
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        if (isFavorite) {
+          _favoriteChannelIds.add(channel.id);
+          _favoriteChannels = [
+            channel,
+            ..._favoriteChannels.where((item) => item.id != channel.id),
+          ];
+        } else {
+          _favoriteChannelIds.remove(channel.id);
+          _favoriteChannels = _favoriteChannels
+              .where((item) => item.id != channel.id)
+              .toList(growable: false);
+        }
+      });
+      _showMessage(
+        isFavorite
+            ? 'Chaîne ajoutée aux favoris.'
+            : 'Chaîne retirée des favoris.',
+      );
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } on Object {
+      if (mounted) _showMessage('La mise à jour des favoris a échoué.');
+    }
+  }
+
+  Future<void> _clearWatchHistory() async {
+    final token = AuthState.instance.accessToken;
+    if (token == null) return;
+    try {
+      await _api.delete('users/me/history', bearerToken: token);
+      if (!mounted) return;
+      setState(() => _watchHistory = const []);
+      _showMessage('Votre historique a été effacé.');
+    } on ApiException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } on Object {
+      if (mounted) _showMessage('Impossible d’effacer l’historique.');
+    }
   }
 
   @override
@@ -372,10 +495,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return values.any((value) => words.any(value.contains));
   }
 
-  List<Category> get _countryCategories {
-    return _categories;
-  }
-
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.light.copyWith(
@@ -385,7 +504,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: PopScope(
-      canPop: !_searchOverlayVisible &&
+      canPop:
+          !_searchOverlayVisible &&
           !_countryOverlayVisible &&
           !_showRecommendations &&
           !_showFreeChannels,
@@ -400,7 +520,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: _page,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF0B1220)
+            : _page,
         body: SafeArea(
           bottom: false,
           child: Stack(
@@ -416,12 +538,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       : _buildHome(),
                   _buildAllChannels(),
                   _buildFavorites(),
-                  _buildUtilityPage(
-                    title: 'Historique',
-                    icon: TvChapIcons.history,
-                    message: 'Vos dernières lectures apparaîtront ici.',
-                    showSearch: true,
-                  ),
+                  _buildHistoryPage(),
                   ProfileScreen(
                     api: _api,
                     onOpenTab: (index) => setState(() => _selectedTab = index),
@@ -450,42 +567,57 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ),
   );
 
-  Widget _buildBottomNavigation() => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: _line)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 58,
-        child: Row(
-          children: [
-            _bottomItem(0, 'Accueil', TvChapIcons.home, TvChapIcons.homeFilled),
-            _bottomItem(
-              1,
-              'Les chaînes',
-              TvChapIcons.liveTv,
-              TvChapIcons.liveTv,
-            ),
-            _bottomItem(
-              2,
-              'Favoris',
-              TvChapIcons.heart,
-              TvChapIcons.heartFilled,
-            ),
-            _bottomItem(
-              3,
-              'Historique',
-              TvChapIcons.history,
-              TvChapIcons.history,
-            ),
-            _bottomItem(4, 'Profil', TvChapIcons.user, TvChapIcons.userFilled),
-          ],
+  Widget _buildBottomNavigation() {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = TvChapPalette.surface;
+    final line = dark ? const Color(0xFF34445F) : _line;
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border(top: BorderSide(color: line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 58,
+          child: Row(
+            children: [
+              _bottomItem(
+                0,
+                'Accueil',
+                TvChapIcons.home,
+                TvChapIcons.homeFilled,
+              ),
+              _bottomItem(
+                1,
+                'Les chaînes',
+                TvChapIcons.liveTv,
+                TvChapIcons.liveTv,
+              ),
+              _bottomItem(
+                2,
+                'Favoris',
+                TvChapIcons.heart,
+                TvChapIcons.heartFilled,
+              ),
+              _bottomItem(
+                3,
+                'Historique',
+                TvChapIcons.history,
+                TvChapIcons.history,
+              ),
+              _bottomItem(
+                4,
+                'Profil',
+                TvChapIcons.user,
+                TvChapIcons.userFilled,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _bottomItem(
     int index,
@@ -494,6 +626,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     TvChapIcons activeIcon,
   ) {
     final selected = _selectedTab == index;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final defaultColor = dark ? const Color(0xFFD7E1F3) : _navy;
+    final activeColor = _blue;
     return Expanded(
       child: InkWell(
         onTap: () => setState(() {
@@ -509,15 +644,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
               TvChapIcon(
                 selected ? activeIcon : icon,
                 size: 21,
-                color: selected ? _blue : _navy,
+                color: selected ? activeColor : defaultColor,
               ),
-              const SizedBox(height: 3),
+              SizedBox(height: 3),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: selected ? _blue : _navy,
+                  color: selected ? activeColor : defaultColor,
                   fontSize: 9,
                   height: 1.1,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -543,11 +678,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 if (_error != null)
                   _buildError()
                 else if (_loading && _channels.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8, bottom: 20),
                     child: CatalogHomeSkeleton(),
                   )
@@ -560,12 +695,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     )
                   else
                     _emptyEventBanner(),
-                  const SizedBox(height: 22),
+                  SizedBox(height: 22),
                   _sectionTitle(
                     'Chaînes gratuites',
                     onSeeAll: _openFreeChannelsPage,
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   if (freeChannels.isEmpty)
                     _emptyInline(
                       _countries.isEmpty
@@ -577,19 +712,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     )
                   else
                     _freeChannelRail(freeChannels),
-                  const SizedBox(height: 22),
+                  SizedBox(height: 22),
                   _sectionTitle(
                     'Les programmes',
                     onSeeAll: _programs.isEmpty ? null : _showAllPrograms,
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   _programRail(_programs),
-                  const SizedBox(height: 22),
+                  SizedBox(height: 22),
                   _sectionTitle(
                     'Recommandées pour vous',
                     onSeeAll: _openRecommendations,
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   _recommendationPreview(),
                 ],
               ],
@@ -628,23 +763,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
               if (_selectedCountry != null)
                 _countryFlag(_selectedCountry!, size: 18)
               else
-                const TvChapIcon(TvChapIcons.globe, color: _navy, size: 17),
-              const SizedBox(width: 6),
+                TvChapIcon(TvChapIcons.globe, color: _navy, size: 17),
+              SizedBox(width: 6),
               Flexible(
                 child: Text(
                   _selectedCountry?.name ??
                       (_countries.isEmpty ? 'Aucun pays actif' : 'Pays'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _navy,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              const SizedBox(width: 3),
-              const TvChapIcon(TvChapIcons.chevronDown, color: _navy, size: 15),
+              SizedBox(width: 3),
+              TvChapIcon(TvChapIcons.chevronDown, color: _navy, size: 15),
             ],
           ),
         ),
@@ -653,7 +788,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 
   Widget _buildGlobalSearchOverlay() => ColoredBox(
-    color: Colors.white,
+    color: TvChapPalette.surface,
     child: Column(
       children: [
         Padding(
@@ -669,7 +804,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Rechercher une émission, une vidéo…',
-                prefixIcon: const SizedBox(
+                prefixIcon: SizedBox(
                   width: 44,
                   height: 44,
                   child: Center(
@@ -687,7 +822,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 suffixIcon: Padding(
                   padding: const EdgeInsets.all(6),
                   child: Material(
-                    color: const Color(0xFFD8DBE4),
+                    color: TvChapPalette.outline,
                     shape: const CircleBorder(),
                     child: IconButton(
                       tooltip: 'Fermer la recherche',
@@ -697,7 +832,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         width: 36,
                         height: 36,
                       ),
-                      icon: const TvChapIcon(
+                      icon: TvChapIcon(
                         TvChapIcons.close,
                         color: _navy,
                         size: 15,
@@ -706,8 +841,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                 ),
                 filled: true,
-                fillColor: const Color(0xFFF0F2F7),
-                hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                fillColor: TvChapPalette.field,
+                hintStyle: TextStyle(color: _muted, fontSize: 12),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
@@ -719,7 +854,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: BorderSide(color: _line),
                 ),
               ),
             ),
@@ -729,7 +864,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: _search.isEmpty
               ? const SizedBox.expand()
               : _globalSearchResults.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
                     'Aucun résultat trouvé.',
                     style: TextStyle(color: _muted, fontSize: 14),
@@ -740,8 +875,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: _globalSearchResults.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: _line),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: _line),
                   itemBuilder: (context, index) =>
                       _channelTile(_globalSearchResults[index], compact: true),
                 ),
@@ -751,7 +885,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 
   Widget _buildCountrySelectionOverlay() => ColoredBox(
-    color: Colors.white,
+    color: TvChapPalette.surface,
     child: Column(
       children: [
         Padding(
@@ -767,7 +901,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Rechercher un pays…',
-                prefixIcon: const SizedBox(
+                prefixIcon: SizedBox(
                   width: 44,
                   height: 44,
                   child: Center(
@@ -785,7 +919,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 suffixIcon: Padding(
                   padding: const EdgeInsets.all(6),
                   child: Material(
-                    color: const Color(0xFFD8DBE4),
+                    color: TvChapPalette.outline,
                     shape: const CircleBorder(),
                     child: IconButton(
                       tooltip: 'Fermer la sélection du pays',
@@ -795,7 +929,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         width: 36,
                         height: 36,
                       ),
-                      icon: const TvChapIcon(
+                      icon: TvChapIcon(
                         TvChapIcons.close,
                         color: _navy,
                         size: 15,
@@ -804,8 +938,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                 ),
                 filled: true,
-                fillColor: const Color(0xFFF0F2F7),
-                hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                fillColor: TvChapPalette.field,
+                hintStyle: TextStyle(color: _muted, fontSize: 12),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
@@ -817,7 +951,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
-                  borderSide: const BorderSide(color: _line),
+                  borderSide: BorderSide(color: _line),
                 ),
               ),
             ),
@@ -830,7 +964,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     _countries.isEmpty
                         ? 'Aucun pays actif pour le moment.'
                         : 'Aucun pays trouvé.',
-                    style: const TextStyle(color: _muted, fontSize: 14),
+                    style: TextStyle(color: _muted, fontSize: 14),
                   ),
                 )
               : ListView.separated(
@@ -838,8 +972,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: _filteredCountryOptions.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: _line),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: _line),
                   itemBuilder: (context, index) {
                     final country = _filteredCountryOptions[index];
                     final selected = country.code == _countryCode;
@@ -850,11 +983,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         child: Row(
                           children: [
                             _countryFlag(country, size: 22),
-                            const SizedBox(width: 12),
+                            SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 country.name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: _navy,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -862,7 +995,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               ),
                             ),
                             if (selected)
-                              const TvChapIcon(
+                              TvChapIcon(
                                 TvChapIcons.check,
                                 color: _blue,
                                 size: 18,
@@ -881,7 +1014,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _emptyEventBanner() => Container(
     height: 218,
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(13),
     ),
     clipBehavior: Clip.antiAlias,
@@ -891,12 +1024,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
         Expanded(
           child: Container(
             width: double.infinity,
-            color: const Color(0xFFDDF2FB),
+            color: TvChapPalette.surfaceRaised,
             alignment: Alignment.center,
-            child: const TvChapIcon(TvChapIcons.liveTv, color: _blue, size: 58),
+            child: TvChapIcon(TvChapIcons.liveTv, color: _blue, size: 58),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(1, 7, 1, 5),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -926,7 +1059,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: _navy,
             fontSize: 17,
             fontWeight: FontWeight.w800,
@@ -943,12 +1076,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
             padding: EdgeInsets.zero,
           ),
           iconAlignment: IconAlignment.end,
-          icon: const TvChapIcon(
-            TvChapIcons.arrowForward,
-            color: _blue,
-            size: 15,
-          ),
-          label: const Text(
+          icon: TvChapIcon(TvChapIcons.arrowForward, color: _blue, size: 15),
+          label: Text(
             'Voir tout',
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
@@ -961,7 +1090,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: channels.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 9),
+      separatorBuilder: (_, _) => SizedBox(width: 9),
       itemBuilder: (context, index) => _freeChannelCard(channels[index]),
     ),
   );
@@ -973,7 +1102,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       width: 94,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TvChapPalette.surface,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: _line),
         boxShadow: const [
@@ -998,14 +1127,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 5),
+          SizedBox(height: 5),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF7ED),
+              color: TvChapPalette.successSurface,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TvChapIcon(
@@ -1017,7 +1146,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 Text(
                   'Gratuit',
                   style: TextStyle(
-                    color: Color(0xFF205D35),
+                    color: TvChapPalette.successText,
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1029,61 +1158,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ),
     ),
   );
-
-  Widget _smallChannelCard(Channel channel, {required bool showStatus}) =>
-      InkWell(
-        onTap: () => _showChannelDetails(channel),
-        borderRadius: BorderRadius.circular(13),
-        child: Container(
-          width: 88,
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: _line),
-          ),
-          child: showStatus
-              ? Column(
-                  children: [
-                    Expanded(
-                      child: _channelLogo(
-                        channel,
-                        size: 42,
-                        width: 72,
-                        height: 42,
-                        radius: 13,
-                      ),
-                    ),
-                    Container(
-                      width: double.infinity,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD8F5DF),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: const Text(
-                        'Gratuite',
-                        style: TextStyle(
-                          color: Color(0xFF205D35),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Center(
-                  child: _channelLogo(
-                    channel,
-                    size: 42,
-                    width: 72,
-                    height: 42,
-                    radius: 13,
-                  ),
-                ),
-        ),
-      );
 
   Widget _programRail(List<Program> programs) {
     if (programs.isEmpty) {
@@ -1102,7 +1176,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: programs.length,
-            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            separatorBuilder: (_, _) => SizedBox(width: gap),
             itemBuilder: (context, index) =>
                 _programCard(programs[index], width: cardWidth),
           );
@@ -1121,8 +1195,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: FractionallySizedBox(
           heightFactor: .9,
           child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: TvChapPalette.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
             child: Column(
@@ -1131,7 +1205,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   padding: const EdgeInsets.fromLTRB(18, 16, 10, 12),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Les programmes',
                           style: TextStyle(
@@ -1144,7 +1218,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       IconButton(
                         tooltip: 'Fermer',
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const TvChapIcon(
+                        icon: TvChapIcon(
                           TvChapIcons.close,
                           color: _navy,
                           size: 19,
@@ -1217,7 +1291,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         width: width,
         height: 240,
         decoration: BoxDecoration(
-          color: const Color(0xFFE8EDF6),
+          color: TvChapPalette.surfaceRaised,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: _line),
         ),
@@ -1229,13 +1303,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
               _api.resolveMediaUrl(program.presentationImageUrl),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => Container(
-                color: const Color(0xFFE8EDF6),
+                color: TvChapPalette.surfaceRaised,
                 alignment: Alignment.center,
-                child: const TvChapIcon(
-                  TvChapIcons.liveTv,
-                  color: _blue,
-                  size: 34,
-                ),
+                child: TvChapIcon(TvChapIcons.liveTv, color: _blue, size: 34),
               ),
             ),
             Positioned(
@@ -1248,7 +1318,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   height: 40,
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: TvChapPalette.surface,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: const [
                       BoxShadow(
@@ -1260,15 +1330,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   alignment: Alignment.center,
                   child: logoUrl.isEmpty
-                      ? const TvChapIcon(
-                          TvChapIcons.liveTv,
-                          color: _navy,
-                          size: 22,
-                        )
+                      ? TvChapIcon(TvChapIcons.liveTv, color: _navy, size: 22)
                       : Image.network(
                           _api.resolveMediaUrl(logoUrl),
                           fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => const TvChapIcon(
+                          errorBuilder: (_, _, _) => TvChapIcon(
                             TvChapIcons.liveTv,
                             color: _navy,
                             size: 22,
@@ -1295,7 +1361,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 9),
+        separatorBuilder: (_, _) => SizedBox(width: 9),
         itemBuilder: (context, index) => _recommendedChannelCard(picks[index]),
       ),
     );
@@ -1308,7 +1374,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       width: 116,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TvChapPalette.surface,
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: _line),
         boxShadow: const [
@@ -1333,12 +1399,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 5),
+          SizedBox(height: 5),
           Text(
             channel.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: _navy,
               fontSize: 11,
               fontWeight: FontWeight.w800,
@@ -1348,7 +1414,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
             channel.country.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _muted, fontSize: 9),
+            style: TextStyle(color: _muted, fontSize: 9),
           ),
         ],
       ),
@@ -1405,7 +1471,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     sliver: SliverList.separated(
                       itemCount: channels.length,
                       separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: _line),
+                          Divider(height: 1, color: _line),
                       itemBuilder: (_, index) =>
                           _allChannelRow(channels[index]),
                     ),
@@ -1419,7 +1485,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _filterRail() => Container(
-    color: Colors.white,
+    color: TvChapPalette.surface,
     padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1441,7 +1507,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 fontWeight: FontWeight.w700,
               ),
               selectedColor: _blue,
-              backgroundColor: const Color(0xFFEEF1F7),
+              backgroundColor: TvChapPalette.surfaceRaised,
               side: BorderSide(color: selected ? _blue : Colors.transparent),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(13),
@@ -1473,13 +1539,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 if (_error != null)
                   _buildError()
                 else if (_loading && _channels.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: RecommendationSkeleton(),
                   )
                 else ...[
                   _sectionTitle('★  Recommandées pour vous'),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   if (slides.isNotEmpty)
                     HeroMirrorCarousel(
                       slides: slides,
@@ -1493,9 +1559,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     _emptyInline(
                       'Les recommandations apparaîtront lorsque des chaînes seront actives.',
                     ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                   _sectionTitle('Toutes les recommandations'),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   if (recommendations.isEmpty)
                     _emptyInline(
                       'Aucune chaîne recommandée n’est disponible pour le moment.',
@@ -1528,25 +1594,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: TvChapPalette.surface,
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color: _line),
               ),
               child: Column(
                 children: [
                   TvChapIcon(icon, size: 44, color: _blue),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Text(
                     message,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: _muted,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
+                    style: TextStyle(color: _muted, fontSize: 13, height: 1.45),
                   ),
                   if (actionLabel != null && onAction != null) ...[
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     FilledButton(
                       onPressed: onAction,
                       style: FilledButton.styleFrom(
@@ -1593,7 +1655,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                     itemCount: channels.length,
                     separatorBuilder: (_, _) =>
-                        const Divider(height: 1, color: _line),
+                        Divider(height: 1, color: _line),
                     itemBuilder: (context, index) =>
                         _channelTile(channels[index]),
                   ),
@@ -1604,14 +1666,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _buildFavorites() {
-    final favorites = _channels
-        .where((channel) => _favoriteChannelIds.contains(channel.id))
-        .toList(growable: false);
+    final favorites = _favoriteChannels;
     if (favorites.isEmpty) {
+      if (_personalDataLoading) {
+        return Column(
+          children: [
+            _mainTabHeader('Favoris', showSearch: true),
+            Expanded(child: ChannelListSkeleton()),
+          ],
+        );
+      }
       return _buildUtilityPage(
         title: 'Favoris',
         icon: TvChapIcons.heart,
         message:
+            _personalDataError ??
             'Les chaînes que vous ajouterez à vos favoris apparaîtront ici.',
         actionLabel: 'Découvrir les chaînes',
         onAction: () => setState(() => _selectedTab = 1),
@@ -1622,14 +1691,98 @@ class _CatalogScreenState extends State<CatalogScreen> {
       children: [
         _mainTabHeader('Favoris', showSearch: true),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-            children: [...favorites.map((channel) => _channelTile(channel))],
+          child: RefreshIndicator(
+            onRefresh: _loadPersonalCatalogData,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: favorites.length,
+              separatorBuilder: (_, _) => Divider(height: 1, color: _line),
+              itemBuilder: (context, index) => _favoriteTile(favorites[index]),
+            ),
           ),
         ),
       ],
     );
   }
+
+  Widget _favoriteTile(Channel channel) => Row(
+    children: [
+      Expanded(child: _channelTile(channel)),
+      IconButton(
+        tooltip: 'Retirer des favoris',
+        onPressed: () => _setFavorite(channel, false),
+        icon: TvChapIcon(TvChapIcons.heartFilled, color: _blue, size: 20),
+      ),
+    ],
+  );
+
+  Widget _buildHistoryPage() {
+    final history = _watchHistory;
+    return Column(
+      children: [
+        _mainTabHeader('Historique', showSearch: true),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _loadPersonalCatalogData,
+            child: _personalDataLoading && history.isEmpty
+                ? const ChannelListSkeleton()
+                : ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                    children: [
+                      if (history.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: _clearWatchHistory,
+                            icon: TvChapIcon(
+                              TvChapIcons.close,
+                              color: _blue,
+                              size: 16,
+                            ),
+                            label: Text('Effacer l’historique'),
+                          ),
+                        ),
+                      if (_personalDataError != null && history.isEmpty)
+                        _emptyInline(_personalDataError!)
+                      else if (history.isEmpty)
+                        _emptyInline('Vos dernières lectures apparaîtront ici.')
+                      else
+                        ...history.map((item) {
+                          final channelJson = item['channel'];
+                          if (channelJson is! Map) {
+                            return const SizedBox.shrink();
+                          }
+                          final channel = Channel.fromJson(
+                            Map<String, dynamic>.from(channelJson),
+                          );
+                          return _historyTile(channel, item);
+                        }),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _historyTile(Channel channel, Map<String, dynamic> item) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _channelTile(channel),
+        Padding(
+          padding: const EdgeInsets.only(left: 62, bottom: 8),
+          child: Text(
+            'Regardée le ${_formatCatalogDate(item['started_at'] as String?)} · ${_formatCatalogDuration(item['duration_seconds'])}',
+            style: TextStyle(color: _muted, fontSize: 10),
+          ),
+        ),
+      ],
+    ),
+  );
 
   void _openRecommendations() => setState(() {
     _selectedTab = 0;
@@ -1645,40 +1798,49 @@ class _CatalogScreenState extends State<CatalogScreen> {
     _searchController.clear();
   });
 
-  Widget _catalogSubpageHeader(String title, {required VoidCallback onBack}) => Container(
-    color: Colors.white,
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-    child: SizedBox(
-      height: 48,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              tooltip: 'Retour',
-              onPressed: onBack,
-              icon: const TvChapIcon(TvChapIcons.arrowBack, color: _navy, size: 21),
-            ),
+  Widget _catalogSubpageHeader(String title, {required VoidCallback onBack}) =>
+      Container(
+        color: TvChapPalette.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: SizedBox(
+          height: 48,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  tooltip: 'Retour',
+                  onPressed: onBack,
+                  icon: TvChapIcon(
+                    TvChapIcons.arrowBack,
+                    color: _navy,
+                    size: 21,
+                  ),
+                ),
+              ),
+              Center(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Rechercher',
+                  onPressed: _openGlobalSearch,
+                  icon: TvChapIcon(TvChapIcons.search, color: _navy, size: 21),
+                ),
+              ),
+            ],
           ),
-          const Center(
-            child: Text(
-              title,
-              style: TextStyle(color: _navy, fontSize: 15, fontWeight: FontWeight.w800),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Rechercher',
-              onPressed: _openGlobalSearch,
-              icon: const TvChapIcon(TvChapIcons.search, color: _navy, size: 21),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 
   Widget _channelTile(Channel channel, {bool compact = false}) => InkWell(
     onTap: () => _showChannelDetails(channel),
@@ -1696,7 +1858,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               radius: 13,
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1705,25 +1867,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   channel.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _navy,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 3),
+                SizedBox(height: 3),
                 Text(
                   channel.country.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _muted, fontSize: 11),
+                  style: TextStyle(color: _muted, fontSize: 11),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 7),
+          SizedBox(width: 7),
           _paymentBadge(channel.isFree),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           IconButton.filled(
             onPressed: () => _showChannelDetails(channel),
             style: IconButton.styleFrom(
@@ -1731,7 +1893,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               foregroundColor: Colors.white,
               fixedSize: const Size(38, 38),
             ),
-            icon: const TvChapIcon(
+            icon: TvChapIcon(
               TvChapIcons.playFilled,
               color: Colors.white,
               size: 18,
@@ -1750,7 +1912,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: Row(
         children: [
           _channelLogo(channel, size: 54, width: 58, height: 48, radius: 9),
-          const SizedBox(width: 11),
+          SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1760,25 +1922,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   channel.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _navy,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 3),
+                SizedBox(height: 3),
                 Text(
                   channel.country.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _muted, fontSize: 10),
+                  style: TextStyle(color: _muted, fontSize: 10),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: 6),
           _paymentBadge(channel.isFree),
-          const SizedBox(width: 4),
+          SizedBox(width: 4),
           IconButton.filled(
             onPressed: () => _showChannelDetails(channel),
             style: IconButton.styleFrom(
@@ -1787,7 +1949,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               fixedSize: const Size(36, 36),
               padding: EdgeInsets.zero,
             ),
-            icon: const TvChapIcon(
+            icon: TvChapIcon(
               TvChapIcons.playFilled,
               color: Colors.white,
               size: 16,
@@ -1831,7 +1993,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       height: height ?? size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: TvChapPalette.surface,
         borderRadius: BorderRadius.circular(radius),
       ),
       alignment: Alignment.center,
@@ -1848,11 +2010,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _logoFallback(Channel channel) => Center(
     child: Text(
       channel.name.isEmpty ? 'TV' : channel.name.characters.first.toUpperCase(),
-      style: const TextStyle(
-        color: _blue,
-        fontSize: 20,
-        fontWeight: FontWeight.w900,
-      ),
+      style: TextStyle(color: _blue, fontSize: 20, fontWeight: FontWeight.w900),
     ),
   );
 
@@ -1874,119 +2032,33 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  Widget _categoryIcon(Category category, {required double size}) {
-    final url = category.iconUrl?.trim();
-    if (url != null && url.isNotEmpty) {
-      return Image.network(
-        _api.resolveMediaUrl(url),
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => TvChapIcon(
-          _iconForCategory(category),
-          color: _blue,
-          size: size,
-          strokeWidth: 2.0,
-        ),
-      );
-    }
-    return TvChapIcon(
-      _iconForCategory(category),
-      color: _blue,
-      size: size,
-      strokeWidth: 2.0,
-    );
-  }
-
-  TvChapIcons _iconForCategory(Category category) {
-    final value = '${category.slug} ${category.name}'
-        .toLowerCase()
-        .replaceAll(RegExp(r'[éèêë]'), 'e')
-        .replaceAll(RegExp(r'[àâä]'), 'a')
-        .replaceAll(RegExp(r'[îï]'), 'i')
-        .replaceAll(RegExp(r'[ôö]'), 'o')
-        .replaceAll(RegExp(r'[ùûü]'), 'u')
-        .replaceAll('ç', 'c');
-    if (value.contains('general')) {
-      return TvChapIcons.liveTv;
-    }
-    if (value.contains('info') || value.contains('actu')) {
-      return TvChapIcons.newspaper;
-    }
-    if (value.contains('sport')) {
-      return TvChapIcons.trophy;
-    }
-    if (value.contains('film') ||
-        value.contains('cin') ||
-        value.contains('serie')) {
-      return TvChapIcons.film;
-    }
-    if (value.contains('divert')) {
-      return TvChapIcons.sparkles;
-    }
-    if (value.contains('mus')) {
-      return TvChapIcons.music;
-    }
-    if (value.contains('relig') ||
-        value.contains('foi') ||
-        value.contains('spirit')) {
-      return TvChapIcons.sun;
-    }
-    if (value.contains('educ')) {
-      return TvChapIcons.graduationCap;
-    }
-    if (value.contains('econ') || value.contains('finan')) {
-      return TvChapIcons.trendingUp;
-    }
-    if (value.contains('enfant') ||
-        value.contains('jeun') ||
-        value.contains('kid')) {
-      return TvChapIcons.smile;
-    }
-    if (value.contains('cult') || value.contains('art')) {
-      return TvChapIcons.palette;
-    }
-    if (value.contains('cuisin') || value.contains('gastro')) {
-      return TvChapIcons.utensils;
-    }
-    return TvChapIcons.tv;
-  }
-
   Widget _buildError() => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(19),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       border: Border.all(color: _line),
       borderRadius: BorderRadius.circular(13),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const TvChapIcon(
-          TvChapIcons.wifiOff,
-          color: Color(0xFFD7434B),
-          size: 24,
-        ),
-        const SizedBox(height: 10),
-        const Text(
+        TvChapIcon(TvChapIcons.wifiOff, color: Color(0xFFD7434B), size: 24),
+        SizedBox(height: 10),
+        Text(
           'Connexion indisponible',
           style: TextStyle(color: _navy, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Text(
           _error!,
-          style: const TextStyle(color: _muted, fontSize: 12, height: 1.45),
+          style: TextStyle(color: _muted, fontSize: 12, height: 1.45),
         ),
-        const SizedBox(height: 7),
+        SizedBox(height: 7),
         TextButton.icon(
           onPressed: () => _loadCatalog(loadCountries: true),
-          icon: const TvChapIcon(
-            TvChapIcons.refresh,
-            color: Colors.white,
-            size: 16,
-          ),
-          label: const Text('Réessayer'),
+          icon: TvChapIcon(TvChapIcons.refresh, color: Colors.white, size: 16),
+          label: Text('Réessayer'),
         ),
       ],
     ),
@@ -1998,19 +2070,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const TvChapIcon(TvChapIcons.liveTv, size: 38, color: _blue),
-          const SizedBox(height: 12),
+          TvChapIcon(TvChapIcons.liveTv, size: 38, color: _blue),
+          SizedBox(height: 12),
           Text(
             isFiltered ? 'Aucun résultat' : 'Le catalogue se prépare',
-            style: const TextStyle(color: _navy, fontWeight: FontWeight.w800),
+            style: TextStyle(color: _navy, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             isFiltered
                 ? 'Aucune chaîne ne correspond à ces filtres.'
                 : 'Les chaînes disponibles apparaîtront ici.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: _muted, fontSize: 12, height: 1.45),
+            style: TextStyle(color: _muted, fontSize: 12, height: 1.45),
           ),
           if (isFiltered)
             TextButton(
@@ -2020,7 +2092,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 _searchController.clear();
                 _search = '';
               }),
-              child: const Text('Effacer les filtres'),
+              child: Text('Effacer les filtres'),
             ),
         ],
       ),
@@ -2031,26 +2103,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 14),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: TvChapPalette.surface,
       borderRadius: BorderRadius.circular(13),
       border: Border.all(color: _line),
     ),
     child: Text(
       message,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: _muted, fontSize: 11, height: 1.4),
+      style: TextStyle(color: _muted, fontSize: 11, height: 1.4),
     ),
   );
-
-  void _openChannels({String? category, String? filter}) => setState(() {
-    _selectedTab = 1;
-    _showRecommendations = false;
-    _showFreeChannels = false;
-    _search = '';
-    _searchController.clear();
-    _categorySlug = category;
-    _channelFilter = filter ?? 'Toutes';
-  });
 
   void _showChannelDetails(Channel channel) {
     if (_searchOverlayVisible) _closeGlobalSearch();
@@ -2075,13 +2137,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           similarChannels: similarChannels,
           isFavorite: _favoriteChannelIds.contains(channel.id),
           resolveMediaUrl: _api.resolveMediaUrl,
-          onFavoriteChanged: (isFavorite) => setState(() {
-            if (isFavorite) {
-              _favoriteChannelIds.add(channel.id);
-            } else {
-              _favoriteChannelIds.remove(channel.id);
-            }
-          }),
+          onFavoriteChanged: (isFavorite) => _setFavorite(channel, isFavorite),
           onOpenChannel: _showChannelDetails,
           onOpenSubscriptions: _openSubscriptionsFromPlayer,
         ),
@@ -2103,6 +2159,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ..showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
+
+  String _formatCatalogDate(String? value) {
+    final date = DateTime.tryParse(value ?? '')?.toLocal();
+    if (date == null) return 'Date inconnue';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/${date.year} à $hour:$minute';
+  }
+
+  String _formatCatalogDuration(dynamic value) {
+    final seconds = value is num ? value.toInt() : 0;
+    if (seconds < 60) return '$seconds s';
+    final minutes = seconds ~/ 60;
+    if (minutes < 60) return '$minutes min';
+    return '${minutes ~/ 60} h ${minutes % 60} min';
+  }
 
   String _flag(String code) {
     if (code.length != 2) return code.toUpperCase();
@@ -2156,8 +2230,8 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
         builder: (context, setSheetState) => SafeArea(
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: TvChapPalette.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(13)),
             ),
             child: Column(
@@ -2174,10 +2248,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Qualité vidéo',
                         style: TextStyle(
@@ -2190,7 +2264,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     IconButton(
                       tooltip: 'Fermer',
                       onPressed: () => Navigator.pop(sheetContext),
-                      icon: const TvChapIcon(
+                      icon: TvChapIcon(
                         TvChapIcons.close,
                         color: _navy,
                         size: 20,
@@ -2198,7 +2272,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -2220,7 +2294,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                             setState(() => _quality = quality);
                             setSheetState(() {});
                           },
-                          selectedColor: const Color(0xFFDCE8FF),
+                          selectedColor: TvChapPalette.surfaceRaised,
                           labelStyle: TextStyle(
                             color: selected ? _blue : _navy,
                             fontWeight: FontWeight.w700,
@@ -2229,10 +2303,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                         );
                       }).toList(),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text(
+                  title: Text(
                     'Mode économie de données',
                     style: TextStyle(
                       color: _navy,
@@ -2240,9 +2314,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  subtitle: const Text(
-                    'Privilégier une qualité vidéo plus légère',
-                  ),
+                  subtitle: Text('Privilégier une qualité vidéo plus légère'),
                   value: _dataSaver,
                   activeTrackColor: _blue,
                   onChanged: (enabled) {
@@ -2277,7 +2349,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
   Widget build(BuildContext context) {
     final channel = widget.channel;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: TvChapPalette.surface,
       body: SafeArea(
         child: Column(
           children: [
@@ -2288,13 +2360,13 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                   IconButton(
                     tooltip: 'Retour',
                     onPressed: () => Navigator.maybePop(context),
-                    icon: const TvChapIcon(
+                    icon: TvChapIcon(
                       TvChapIcons.arrowBack,
                       color: _navy,
                       size: 22,
                     ),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Détails de la chaîne',
                       textAlign: TextAlign.center,
@@ -2315,11 +2387,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                           behavior: SnackBarBehavior.floating,
                         ),
                       ),
-                    icon: const TvChapIcon(
-                      TvChapIcons.share,
-                      color: _navy,
-                      size: 20,
-                    ),
+                    icon: TvChapIcon(TvChapIcons.share, color: _navy, size: 20),
                   ),
                 ],
               ),
@@ -2329,16 +2397,16 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 children: [
                   _banner(),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   Text(
                     channel.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _navy,
                       fontSize: 23,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  SizedBox(height: 5),
                   Row(
                     children: [
                       Expanded(
@@ -2346,35 +2414,31 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                           '${channel.categories.isEmpty ? 'Télévision' : channel.categories.first.name}  •  ${channel.country.name}  ${_flag(channel.country.code)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _navy, fontSize: 14),
+                          style: TextStyle(color: _navy, fontSize: 14),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   Text(
                     channel.description?.trim().isNotEmpty == true
                         ? channel.description!.trim()
                         : 'Aucune description disponible pour le moment.',
-                    style: const TextStyle(
-                      color: _navy,
-                      fontSize: 14,
-                      height: 1.45,
-                    ),
+                    style: TextStyle(color: _navy, fontSize: 14, height: 1.45),
                   ),
-                  const SizedBox(height: 14),
-                  const Divider(height: 1, color: _line),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 14),
+                  Divider(height: 1, color: _line),
+                  SizedBox(height: 12),
                   Row(
                     children: [
                       _infoPill(TvChapIcons.liveTv, 'En direct'),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       _infoPill(
                         TvChapIcons.hd,
                         'Qualité vidéo',
                         onTap: _showQualitySettings,
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       _infoPill(
                         TvChapIcons.signal,
                         _dataSaver ? 'Économie active' : 'HD disponible',
@@ -2382,8 +2446,8 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ],
                   ),
                   if (channel.categories.isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    const Text(
+                    SizedBox(height: 20),
+                    Text(
                       'Catégories',
                       style: TextStyle(
                         color: _navy,
@@ -2391,7 +2455,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -2401,10 +2465,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ),
                   ],
                   if (widget.similarChannels.isNotEmpty) ...[
-                    const SizedBox(height: 18),
+                    SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Chaînes similaires',
                             style: TextStyle(
@@ -2416,7 +2480,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                         ),
                         TextButton(
                           onPressed: () {},
-                          child: const Text('Voir tout →'),
+                          child: Text('Voir tout →'),
                         ),
                       ],
                     ),
@@ -2425,7 +2489,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: widget.similarChannels.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 9),
+                        separatorBuilder: (_, _) => SizedBox(width: 9),
                         itemBuilder: (context, index) {
                           final similar = widget.similarChannels[index];
                           return InkWell(
@@ -2435,7 +2499,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                               width: 88,
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: TvChapPalette.surface,
                                 border: Border.all(color: _line),
                                 borderRadius: BorderRadius.circular(13),
                               ),
@@ -2458,7 +2522,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                                     ),
                                     child: Text(
                                       similar.isFree ? 'Gratuite' : 'Payante',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: _navy,
                                         fontSize: 9,
                                         fontWeight: FontWeight.w800,
@@ -2500,7 +2564,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                   ),
                   label: Text(
                     _isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
-                    style: const TextStyle(fontSize: 15),
+                    style: TextStyle(fontSize: 15),
                   ),
                 ),
               ),
@@ -2610,13 +2674,13 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   TvChapIcon(icon, color: _navy, size: 17),
-                  const SizedBox(width: 5),
+                  SizedBox(width: 5),
                   Flexible(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _navy,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -2633,16 +2697,12 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
   Widget _categoryChip(String label) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
     decoration: BoxDecoration(
-      color: const Color(0xFFE9ECF4),
+      color: TvChapPalette.surfaceRaised,
       borderRadius: BorderRadius.circular(13),
     ),
     child: Text(
       label,
-      style: const TextStyle(
-        color: _navy,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
+      style: TextStyle(color: _navy, fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 

@@ -200,6 +200,79 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> put(
+    String path, {
+    required Map<String, dynamic> body,
+    String? bearerToken,
+  }) => _sendWithBody(
+    path,
+    body: body,
+    bearerToken: bearerToken,
+    method: 'PUT',
+  );
+
+  Future<dynamic> delete(String path, {String? bearerToken}) async {
+    final base = Uri.parse(AppConfig.apiBaseUrl);
+    final uri = base.replace(
+      path: '${base.path}/$path'.replaceAll(RegExp(r'/+'), '/'),
+      queryParameters: base.queryParameters,
+    );
+    try {
+      final request = await _httpClient.deleteUrl(uri).timeout(const Duration(seconds: 12));
+      request.headers.set(HttpHeaders.acceptHeader, ContentType.json.mimeType);
+      if (bearerToken != null && bearerToken.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearerToken');
+      }
+      final response = await request.close().timeout(const Duration(seconds: 12));
+      final responseBody = await response.transform(utf8.decoder).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(_errorMessage(responseBody, response.statusCode), statusCode: response.statusCode);
+      }
+      return responseBody.isEmpty ? null : jsonDecode(responseBody);
+    } on SocketException {
+      throw const ApiException('Impossible de joindre TVChap. Vérifiez votre connexion.');
+    } on TimeoutException {
+      throw const ApiException('Le serveur met trop de temps à répondre. Réessayez.');
+    } on FormatException {
+      throw const ApiException('La réponse du serveur est invalide.');
+    }
+  }
+
+  Future<dynamic> _sendWithBody(
+    String path, {
+    required Map<String, dynamic> body,
+    String? bearerToken,
+    required String method,
+  }) async {
+    final base = Uri.parse(AppConfig.apiBaseUrl);
+    final uri = base.replace(
+      path: '${base.path}/$path'.replaceAll(RegExp(r'/+'), '/'),
+      queryParameters: base.queryParameters,
+    );
+    try {
+      final request = await _httpClient.openUrl(method, uri).timeout(const Duration(seconds: 12));
+      request.headers
+        ..set(HttpHeaders.acceptHeader, ContentType.json.mimeType)
+        ..set(HttpHeaders.contentTypeHeader, ContentType.json.mimeType);
+      if (bearerToken != null && bearerToken.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearerToken');
+      }
+      request.write(jsonEncode(body));
+      final response = await request.close().timeout(const Duration(seconds: 12));
+      final responseBody = await response.transform(utf8.decoder).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(_errorMessage(responseBody, response.statusCode), statusCode: response.statusCode);
+      }
+      return responseBody.isEmpty ? null : jsonDecode(responseBody);
+    } on SocketException {
+      throw const ApiException('Impossible de joindre TVChap. Vérifiez votre connexion.');
+    } on TimeoutException {
+      throw const ApiException('Le serveur met trop de temps à répondre. Réessayez.');
+    } on FormatException {
+      throw const ApiException('La réponse du serveur est invalide.');
+    }
+  }
+
   String _errorMessage(String body, int statusCode) {
     try {
       final payload = jsonDecode(body);

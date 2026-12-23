@@ -124,7 +124,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       context: context,
       showPhoneCode: true,
       favorite: const ['CI'],
-      header: const Padding(
+      header: Padding(
         padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
         child: Text(
           'Choisir un pays',
@@ -137,13 +137,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       ),
       countryListTheme: CountryListThemeData(
         flagSize: 25,
-        backgroundColor: Colors.white,
-        textStyle: const TextStyle(fontSize: 16, color: authNavy),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        textStyle: TextStyle(fontSize: 16, color: authNavy),
         bottomSheetHeight: MediaQuery.sizeOf(context).height * .72,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
         inputDecoration: InputDecoration(
           hintText: 'Rechercher un pays',
-          prefixIcon: const SizedBox(
+          prefixIcon: SizedBox(
             width: 44,
             height: 44,
             child: Center(
@@ -170,9 +170,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   Widget _phoneCountryPrefix() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const SizedBox(width: 12),
-      const TvChapIcon(TvChapIcons.phone, color: authNavy, size: 19),
-      const SizedBox(width: 7),
+      SizedBox(width: 12),
+      TvChapIcon(TvChapIcons.phone, color: authNavy, size: 19),
+      SizedBox(width: 7),
       InkWell(
         onTap: _choosePhoneCountry,
         borderRadius: BorderRadius.circular(13),
@@ -181,22 +181,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_phoneCountryFlag, style: const TextStyle(fontSize: 17)),
-              const SizedBox(width: 4),
+              Text(_phoneCountryFlag, style: TextStyle(fontSize: 17)),
+              SizedBox(width: 4),
               Text(
                 '+$_phoneCountryCode',
-                style: const TextStyle(
+                style: TextStyle(
                   color: authNavy,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const TvChapIcon(
-                TvChapIcons.chevronDown,
-                color: authHint,
-                size: 16,
-              ),
-              const SizedBox(width: 4),
+              TvChapIcon(TvChapIcons.chevronDown, color: authHint, size: 16),
+              SizedBox(width: 4),
             ],
           ),
         ),
@@ -224,7 +220,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       resizeToAvoidBottomInset: false,
       body: Stack(
         fit: StackFit.expand,
@@ -249,25 +245,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Inscription',
                               style: TextStyle(
-                                color: Color(0xFF101D36),
+                                color: authNavy,
                                 fontSize: 25,
                                 height: 1.1,
                                 letterSpacing: -.65,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            const Text(
+                            SizedBox(height: 5),
+                            Text(
                               'Créez votre compte en quelques étapes',
-                              style: TextStyle(
-                                color: Color(0xFF17243C),
-                                fontSize: 15,
-                              ),
+                              style: TextStyle(color: authHint, fontSize: 15),
                             ),
-                            const SizedBox(height: 17),
+                            SizedBox(height: 17),
                             AuthField(
                               controller: _name,
                               hint: 'Nom complet',
@@ -280,7 +273,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 'Saisissez votre nom complet',
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            SizedBox(height: 10),
                             AuthField(
                               controller: _phone,
                               hint: 'Numéro de téléphone',
@@ -296,7 +289,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   ? 'Numéro de téléphone invalide'
                                   : null,
                             ),
-                            const SizedBox(height: 10),
+                            SizedBox(height: 10),
                             AuthField(
                               controller: _email,
                               hint: 'Adresse e-mail',
@@ -312,7 +305,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 10),
+                            SizedBox(height: 10),
                             AuthField(
                               controller: _password,
                               hint: 'Mot de passe',
@@ -327,7 +320,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   ? 'Utilisez au moins 5 caractères'
                                   : null,
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -340,7 +333,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     ),
                                     activeColor: authBlue,
                                     checkColor: Colors.white,
-                                    side: const BorderSide(
+                                    side: BorderSide(
                                       color: authNavy,
                                       width: 1.5,
                                     ),
@@ -350,16 +343,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     visualDensity: VisualDensity.compact,
                                   ),
                                 ),
-                                const SizedBox(width: 7),
+                                SizedBox(width: 7),
                                 Expanded(
                                   child: Padding(
                                     padding: const EdgeInsets.only(top: 4),
                                     child: Wrap(
                                       children: [
-                                        const Text(
+                                        Text(
                                           'J’accepte les ',
                                           style: TextStyle(
-                                            color: Color(0xFF101D36),
+                                            color: authNavy,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -373,10 +366,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                             style: authLinkStyle(fontSize: 12),
                                           ),
                                         ),
-                                        const Text(
+                                        Text(
                                           ' et la ',
                                           style: TextStyle(
-                                            color: Color(0xFF101D36),
+                                            color: authNavy,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -396,21 +389,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 18),
+                            SizedBox(height: 18),
                             AuthPrimaryButton(
                               label: 'S’inscrire',
                               loading: _submitting,
                               onPressed: _submitting ? null : _register,
                             ),
-                            const SizedBox(height: 23),
+                            SizedBox(height: 23),
                             Center(
                               child: Wrap(
                                 alignment: WrapAlignment.center,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Déjà un compte ? ',
                                     style: TextStyle(
-                                      color: Color(0xFF101D36),
+                                      color: authNavy,
                                       fontSize: 12,
                                     ),
                                   ),

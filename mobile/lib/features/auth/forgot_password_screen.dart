@@ -55,7 +55,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -76,28 +76,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         key: _formKey,
                         child: Column(
                           children: [
-                            const Text(
+                            Text(
                               'Mot de passe oublié ?',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF101D36),
+                                color: authNavy,
                                 fontSize: 24,
                                 height: 1.15,
                                 letterSpacing: -.6,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            const Text(
+                            SizedBox(height: 12),
+                            Text(
                               'Entrez votre adresse e-mail ou votre numéro de téléphone. Nous vous enverrons un lien pour réinitialiser votre mot de passe.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF17243C),
+                                color: authHint,
                                 fontSize: 14,
                                 height: 1.45,
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            SizedBox(height: 22),
                             AuthField(
                               controller: _identifier,
                               hint: 'E-mail ou numéro de téléphone',
@@ -118,13 +118,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            SizedBox(height: 20),
                             AuthPrimaryButton(
                               label: 'Envoyer le lien',
                               icon: TvChapIcons.arrowForward,
                               onPressed: _sendLink,
                             ),
-                            const SizedBox(height: 10),
+                            SizedBox(height: 10),
                             TextButton(
                               onPressed: _goBack,
                               child: Text(

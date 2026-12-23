@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../core/ui/tvchap_icons.dart';
+import '../../core/ui/tvchap_palette.dart';
 import 'catalog_models.dart';
 
 typedef HeroSlideData = ({
@@ -42,8 +43,7 @@ class HeroMirrorCarousel extends StatefulWidget {
 
 class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
     with SingleTickerProviderStateMixin {
-  static const _navy = Color(0xFF102A55);
-  static const _blue = Color(0xFF183D77);
+  Color get _blue => TvChapPalette.primary;
   static const _cardHeight = 218.0;
   static const _reflectionHeight = 22.0;
   static const _cardRadius = 10.0;
@@ -145,7 +145,8 @@ class _HeroMirrorCarouselState extends State<HeroMirrorCarousel>
                 itemBuilder: (context, index) => AnimatedBuilder(
                   animation: _pageController,
                   builder: (context, _) {
-                    final page = _pageController.hasClients &&
+                    final page =
+                        _pageController.hasClients &&
                             _pageController.position.haveDimensions
                         ? (_pageController.page ?? _virtualPage.toDouble())
                         : _virtualPage.toDouble();
@@ -271,8 +272,6 @@ class _MirrorSlideCard extends StatelessWidget {
   final VoidCallback? onPlay;
 
   static const _navy = Color(0xFF102A55);
-  static const _blue = Color(0xFF183D77);
-
   @override
   Widget build(BuildContext context) {
     final bannerUrl = slide.bannerUrl == null
@@ -314,13 +313,10 @@ class _MirrorSlideCard extends StatelessWidget {
             ],
           ),
           child: Material(
-            color: const Color(0xFFEAF2FC),
+            color: TvChapPalette.surfaceRaised,
             borderRadius: BorderRadius.circular(cardRadius),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: cardVisual,
-            ),
+            child: InkWell(onTap: onTap, child: cardVisual),
           ),
         ),
         const SizedBox(height: 2),
@@ -455,9 +451,11 @@ class _CardVisual extends StatelessWidget {
         if (bannerUrl == null && logoUrl != null)
           Positioned.fill(
             child: DecoratedBox(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFFEAF2FC), Color(0xFFD6E6FA)],
+                  colors: TvChapPalette.dark
+                      ? const [Color(0xFF192A43), Color(0xFF263C5B)]
+                      : const [Color(0xFFEAF2FC), Color(0xFFD6E6FA)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),

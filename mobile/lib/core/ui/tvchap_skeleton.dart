@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
+import 'tvchap_palette.dart';
+
 /// TVChap's lightweight shimmer placeholder for screens waiting on API data.
 class TvChapSkeleton extends StatefulWidget {
   const TvChapSkeleton({
     super.key,
     required this.child,
-    this.baseColor = const Color(0xFFE6EAF2),
-    this.highlightColor = const Color(0xFFF7F8FB),
+    this.baseColor,
+    this.highlightColor,
   });
 
   final Widget child;
-  final Color baseColor;
-  final Color highlightColor;
+  final Color? baseColor;
+  final Color? highlightColor;
 
   @override
   State<TvChapSkeleton> createState() => _TvChapSkeletonState();
@@ -40,9 +42,9 @@ class _TvChapSkeletonState extends State<TvChapSkeleton>
         final shift = bounds.width * (_animation.value * 2.2 - 1.1);
         return LinearGradient(
           colors: [
-            widget.baseColor,
-            widget.highlightColor,
-            widget.baseColor,
+            widget.baseColor ?? TvChapPalette.surfaceRaised,
+            widget.highlightColor ?? TvChapPalette.surface,
+            widget.baseColor ?? TvChapPalette.surfaceRaised,
           ],
           stops: const [0.34, 0.5, 0.66],
         ).createShader(bounds.shift(Offset(shift, 0)));
@@ -69,7 +71,7 @@ class TvChapSkeletonBlock extends StatelessWidget {
     width: width,
     height: height,
     decoration: BoxDecoration(
-      color: const Color(0xFFE6EAF2),
+      color: TvChapPalette.surfaceRaised,
       borderRadius: BorderRadius.circular(radius),
     ),
   );
