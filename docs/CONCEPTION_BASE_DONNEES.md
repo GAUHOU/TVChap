@@ -52,7 +52,7 @@ erDiagram
 - `video_sources` sépare les URL d'origine de la fiche publique de chaîne. La colonne `url_ciphertext` contient uniquement une URL chiffrée par le service ; la clé de chiffrement reste hors base, dans la configuration de déploiement. Ne jamais exposer cette colonne à l'API catalogue.
 - `video_qualities` décrit les résolutions et débits réellement disponibles pour une source. Une contrainte partielle limite à une source primaire par chaîne.
 - `broadcast_rights` conserve le titulaire, le territoire, la référence de contrat et la période autorisée. Une chaîne ne doit être publiée que si ses droits couvrent le territoire et la date courante.
-- L'activation d'un pays est contrôlée côté service : exactement cinq chaînes actives et gratuites doivent être configurées.
+- L'activation d'un pays est contrôlée côté service : au moins deux chaînes actives et gratuites doivent être configurées.
 
 ### Comptes et accès
 

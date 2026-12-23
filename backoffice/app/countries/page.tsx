@@ -143,7 +143,7 @@ export default function CountriesPage() {
             </button>
           </label>
           <label>Identifiant URL<input required minLength={2} maxLength={140} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="cote-divoire" /></label>
-          <p className="form-hint">Le pays sera créé comme inactif. Configurez exactement cinq chaînes gratuites actives avant de l’activer.</p>
+          <p className="form-hint">Le pays sera créé comme inactif. Configurez au moins deux chaînes gratuites actives avant de l’activer.</p>
         </form>
         <div className="form-actions modal-footer"><button type="button" className="secondary-button" onClick={() => setAdding(false)}>Annuler</button><button form="country-create-form" type="submit" className="primary-button" disabled={saving || !selectedCountry || existingCountryCodes.has(selectedCountry.code)}>{saving ? "Enregistrement…" : "Créer le pays"}</button></div>
       </section>}
@@ -209,7 +209,7 @@ export default function CountriesPage() {
           key: "free_count",
           header: "CHAÎNES GRATUITES ACTIVES",
           sortValue: (c) => c.active_free_channels ?? 0,
-          render: (country) => <><strong>{country.active_free_channels ?? 0}</strong> / 5</>,
+          render: (country) => <><strong>{country.active_free_channels ?? 0}</strong> / 2 min.</>,
         },
         {
           key: "status",

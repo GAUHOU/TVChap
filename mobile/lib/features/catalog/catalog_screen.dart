@@ -698,7 +698,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   if (freeChannels.isEmpty)
                     _emptyInline(
                       _countries.isEmpty
-                          ? 'Aucun pays actif. Configurez cinq chaînes gratuites actives, puis activez le pays dans le backoffice.'
+                          ? 'Aucun pays actif. Configurez au moins deux chaînes gratuites actives, puis activez le pays dans le backoffice.'
                           : _error == null
                           ? 'Aucune chaîne gratuite active pour ${_selectedCountry?.name ?? 'ce pays'}. '
                                 'Activez les chaînes gratuites dans le backoffice.'

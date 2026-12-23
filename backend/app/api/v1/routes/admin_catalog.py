@@ -31,6 +31,8 @@ from app.schemas.catalog import (
 )
 
 router = APIRouter(prefix="/admin/catalog", tags=["catalog administration"])
+MIN_ACTIVE_FREE_CHANNELS_FOR_COUNTRY = 2
+MAX_ACTIVE_FREE_CHANNELS_PER_COUNTRY = 5
 logger = logging.getLogger(__name__)
 AdminDep = Annotated[User, Depends(require_admin)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -162,7 +164,7 @@ async def create_country(payload: CountryCreate, _: AdminDep, session: SessionDe
     if payload.is_active:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Créez le pays inactif, configurez cinq chaînes gratuites, puis activez-le.",
+            detail="Créez le pays inactif, configurez au moins deux chaînes gratuites actives, puis activez-le.",
         )
     country = Country(**payload.model_dump())
     session.add(country)
@@ -226,7 +228,7 @@ async def create_channel(payload: ChannelCreate, _: AdminDep, session: SessionDe
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Country not found")
     if country.is_active and payload.is_active and payload.is_free:
         free_count = await active_free_channel_count(session, country.id)
-        if free_count >= 5:
+        if free_count >= MAX_ACTIVE_FREE_CHANNELS_PER_COUNTRY:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Ce pays a déjà ses cinq chaînes gratuites actives.",
@@ -345,7 +347,11 @@ async def update_channel(
 
     target_is_free = changes.get("is_free", channel.is_free)
     if channel.is_active and target_is_free and (target_country_id != channel.country_id or not channel.is_free):
-        if target_country.is_active and await active_free_channel_count(session, target_country.id) >= 5:
+        if (
+            target_country.is_active
+            and await active_free_channel_count(session, target_country.id)
+            >= MAX_ACTIVE_FREE_CHANNELS_PER_COUNTRY
+        ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Ce pays a déjà ses cinq chaînes gratuites actives.",
@@ -446,7 +452,7 @@ async def activate_channel(channel_id: UUID, _: AdminDep, session: SessionDep) -
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Channel not found")
     if channel.is_free:
         free_count = await active_free_channel_count(session, channel.country_id)
-        if free_count >= 5:
+        if free_count >= MAX_ACTIVE_FREE_CHANNELS_PER_COUNTRY:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Ce pays a déjà ses cinq chaînes gratuites actives.",
@@ -480,10 +486,13 @@ async def activate_country(
     if country is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Country not found")
     count = await active_free_channel_count(session, country.id)
-    if count != 5:
+    if count < MIN_ACTIVE_FREE_CHANNELS_FOR_COUNTRY:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"Pour activer ce pays, il faut exactement cinq chaînes gratuites actives. Nombre actuel : {count}.",
+            detail=(
+                "Pour activer ce pays, il faut au moins deux chaînes gratuites "
+                f"actives. Nombre actuel : {count}."
+            ),
         )
     country.is_active = True
     await session.commit()
