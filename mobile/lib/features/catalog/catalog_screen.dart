@@ -63,6 +63,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   bool _loading = true;
   bool _showRecommendations = false;
   bool _showFreeChannels = false;
+  String? _focusedChannelGridId;
   bool _searchOverlayVisible = false;
   bool _countryOverlayVisible = false;
   bool _hideBottomNavigation = false;
@@ -690,22 +691,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   else
                     _emptyEventBanner(),
                   SizedBox(height: 22),
-                  _sectionTitle(
-                    'Chaînes gratuites',
-                    onSeeAll: _openFreeChannelsPage,
-                  ),
-                  SizedBox(height: 10),
-                  if (freeChannels.isEmpty)
-                    _emptyInline(
-                      _countries.isEmpty
-                          ? 'Aucun pays actif. Configurez au moins deux chaînes gratuites actives, puis activez le pays dans le backoffice.'
-                          : _error == null
-                          ? 'Aucune chaîne gratuite active pour ${_selectedCountry?.name ?? 'ce pays'}. '
-                                'Activez les chaînes gratuites dans le backoffice.'
-                          : 'Les chaînes gratuites seront affichées dès que le catalogue sera accessible.',
-                    )
-                  else
-                    _freeChannelRail(freeChannels),
+                  _freeChannelsHomeSection(freeChannels),
                   SizedBox(height: 22),
                   _sectionTitle(
                     'Les programmes',
@@ -1079,79 +1065,157 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ],
   );
 
-  Widget _freeChannelRail(List<Channel> channels) => SizedBox(
-    height: 96,
-    child: ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemCount: channels.length,
-      separatorBuilder: (_, _) => SizedBox(width: 9),
-      itemBuilder: (context, index) => _freeChannelCard(channels[index]),
+  Widget _freeChannelsHomeSection(List<Channel> channels) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+    decoration: BoxDecoration(
+      color: TvChapPalette.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _line),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A102A55),
+          blurRadius: 10,
+          offset: Offset(0, 3),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Chaînes gratuites',
+                style: TextStyle(
+                  color: _navy,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _openFreeChannelsPage,
+              style: TextButton.styleFrom(
+                foregroundColor: _blue,
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text(
+                'Voir tout',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (channels.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              _countries.isEmpty
+                  ? 'Aucun pays actif. Configurez au moins une chaîne gratuite active, puis activez le pays dans le backoffice.'
+                  : _error == null
+                  ? 'Aucune chaîne gratuite active pour ${_selectedCountry?.name ?? 'ce pays'}. '
+                        'Activez les chaînes gratuites dans le backoffice.'
+                  : 'Les chaînes gratuites seront affichées dès que le catalogue sera accessible.',
+              style: TextStyle(color: _muted, fontSize: 12),
+            ),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: channels.length < 6 ? channels.length : 6,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 11,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.28,
+            ),
+            itemBuilder: (context, index) => _channelGridCard(channels[index]),
+          ),
+      ],
     ),
   );
 
-  Widget _freeChannelCard(Channel channel) => InkWell(
-    onTap: () => _showChannelDetails(channel),
-    borderRadius: BorderRadius.circular(13),
-    child: Container(
-      width: 94,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: TvChapPalette.surface,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _line),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A102A55),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+  Widget _channelGridCard(Channel channel) {
+    final logoPath = channel.logoUrl?.trim();
+    final logoUrl = logoPath == null || logoPath.isEmpty
+        ? null
+        : _api.resolveMediaUrl(logoPath);
+    final focused = _focusedChannelGridId == channel.id;
+
+    return InkWell(
+      onTap: () => _showChannelDetails(channel),
+      onFocusChange: (hasFocus) {
+        if (hasFocus && _focusedChannelGridId != channel.id) {
+          setState(() => _focusedChannelGridId = channel.id);
+        } else if (!hasFocus && _focusedChannelGridId == channel.id) {
+          setState(() => _focusedChannelGridId = null);
+        }
+      },
+      borderRadius: BorderRadius.circular(10),
       child: Column(
         children: [
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-              child: _channelLogo(
-                channel,
-                size: 70,
-                width: 72,
-                height: 50,
-                radius: 9,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: TvChapPalette.surfaceRaised,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: focused ? _blue : _line,
+                  width: focused ? 1.5 : 1,
+                ),
               ),
+              alignment: Alignment.center,
+              child: logoUrl == null
+                  ? Text(
+                      channel.name,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  : Image.network(
+                      logoUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => Text(
+                        channel.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _navy,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
             ),
           ),
-          SizedBox(height: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: TvChapPalette.successSurface,
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TvChapIcon(
-                  TvChapIcons.check,
-                  color: Color(0xFF258044),
-                  size: 11,
-                ),
-                SizedBox(width: 4),
-                Text(
-                  'Gratuit',
-                  style: TextStyle(
-                    color: TvChapPalette.successText,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 6),
+          Text(
+            channel.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 
   Widget _programRail(List<Program> programs) {
     if (programs.isEmpty) {
@@ -1462,12 +1526,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 else
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 22),
-                    sliver: SliverList.separated(
-                      itemCount: channels.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: _line),
-                      itemBuilder: (_, index) =>
-                          _allChannelRow(channels[index]),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 1.28,
+                          ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _channelGridCard(channels[index]),
+                        childCount: channels.length,
+                      ),
                     ),
                   ),
               ],
@@ -1504,7 +1575,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
               backgroundColor: TvChapPalette.surfaceRaised,
               side: BorderSide(color: selected ? _blue : Colors.transparent),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(6),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             ),
@@ -1888,62 +1959,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
               TvChapIcons.playFilled,
               color: Colors.white,
               size: 18,
-            ),
-            tooltip: 'Lire ${channel.name}',
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _allChannelRow(Channel channel) => InkWell(
-    onTap: () => _showChannelDetails(channel),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          _channelLogo(channel, size: 54, width: 58, height: 48, radius: 9),
-          SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  channel.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  channel.country.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: _muted, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 6),
-          _paymentBadge(channel.isFree),
-          SizedBox(width: 4),
-          IconButton.filled(
-            onPressed: () => _showChannelDetails(channel),
-            style: IconButton.styleFrom(
-              backgroundColor: _blue,
-              foregroundColor: Colors.white,
-              fixedSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-            ),
-            icon: TvChapIcon(
-              TvChapIcons.playFilled,
-              color: Colors.white,
-              size: 16,
             ),
             tooltip: 'Lire ${channel.name}',
           ),

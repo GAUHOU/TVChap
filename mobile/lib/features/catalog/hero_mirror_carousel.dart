@@ -97,7 +97,7 @@ class _HeroMirrorCarouselState extends State<HeroMirrorCarousel> {
     if (slides.isEmpty) return const SizedBox.shrink();
 
     final cardWidth = MediaQuery.sizeOf(context).width * 0.96;
-    final cardHeight = (cardWidth / 1.18).clamp(270.0, 500.0).toDouble();
+    final cardHeight = (cardWidth / 1.24).clamp(260.0, 480.0).toDouble();
     const indicatorsHeight = 24.0;
     final visibleDotCount = slides.length > 7 ? 7 : slides.length;
     final activeIndex = _activeSlideIndex;
