@@ -1452,69 +1452,71 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
     }
     return SizedBox(
-      height: 142,
+      height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
-        separatorBuilder: (_, _) => SizedBox(width: 9),
+        separatorBuilder: (_, _) => const SizedBox(width: 7),
         itemBuilder: (context, index) => _recommendedChannelCard(picks[index]),
       ),
     );
   }
 
-  Widget _recommendedChannelCard(Channel channel) => InkWell(
-    onTap: () => _showChannelDetails(channel),
-    borderRadius: BorderRadius.circular(13),
-    child: Container(
-      width: 116,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: TvChapPalette.surface,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _line),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A102A55),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Center(
+  Widget _recommendedChannelCard(Channel channel) {
+    final focused = _focusedChannelGridId == channel.id;
+    return InkWell(
+      onTap: () => _showChannelDetails(channel),
+      onFocusChange: (hasFocus) {
+        if (hasFocus && _focusedChannelGridId != channel.id) {
+          setState(() => _focusedChannelGridId = channel.id);
+        } else if (!hasFocus && _focusedChannelGridId == channel.id) {
+          setState(() => _focusedChannelGridId = null);
+        }
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 70,
+        child: Column(
+          children: [
+            Container(
+              width: 68,
+              height: 44,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: TvChapPalette.surfaceRaised,
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: focused ? _blue : _line,
+                  width: focused ? 1.4 : 1,
+                ),
+              ),
+              alignment: Alignment.center,
               child: _channelLogo(
                 channel,
-                size: 76,
-                width: 92,
-                height: 72,
-                radius: 9,
+                size: 34,
+                width: 56,
+                height: 32,
+                radius: 3,
               ),
             ),
-          ),
-          SizedBox(height: 5),
-          Text(
-            channel.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: _navy,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
+            const SizedBox(height: 4),
+            Text(
+              channel.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 9,
+                height: 1.05,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          Text(
-            channel.country.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: _muted, fontSize: 9),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   List<Channel> get _recommendedChannels {
     final sameCountry = _countryChannels;
