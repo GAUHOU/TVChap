@@ -1069,15 +1069,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
     decoration: BoxDecoration(
       color: TvChapPalette.surface,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: _line),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0A102A55),
-          blurRadius: 10,
-          offset: Offset(0, 3),
-        ),
-      ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1139,7 +1130,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ),
   );
 
-  Widget _channelGridCard(Channel channel) {
+  Widget _channelGridCard(Channel channel, {bool showAccessBadge = false}) {
     final logoPath = channel.logoUrl?.trim();
     final logoUrl = logoPath == null || logoPath.isEmpty
         ? null
@@ -1212,6 +1203,28 @@ class _CatalogScreenState extends State<CatalogScreen> {
               fontWeight: FontWeight.w500,
             ),
           ),
+          if (showAccessBadge) ...[
+            const SizedBox(height: 3),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: channel.isFree
+                    ? const Color(0xFFE8F5E9)
+                    : const Color(0xFFFDECEA),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Text(
+                channel.isFree ? 'Gratuite' : 'Payante',
+                style: TextStyle(
+                  color: channel.isFree
+                      ? const Color(0xFF26733C)
+                      : const Color(0xFFC62828),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1532,11 +1545,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             crossAxisCount: 3,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            childAspectRatio: 1.28,
+                            childAspectRatio: 1.08,
                           ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) =>
-                            _channelGridCard(channels[index]),
+                            _channelGridCard(
+                              channels[index],
+                              showAccessBadge: true,
+                            ),
                         childCount: channels.length,
                       ),
                     ),
@@ -1712,14 +1728,29 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             ),
                     ],
                   )
-                : ListView.separated(
+                : CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                    itemCount: channels.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: _line),
-                    itemBuilder: (context, index) =>
-                        _channelTile(channels[index]),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 1.08,
+                              ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) => _channelGridCard(
+                              channels[index],
+                              showAccessBadge: true,
+                            ),
+                            childCount: channels.length,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ),
