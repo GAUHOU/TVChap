@@ -1545,9 +1545,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       slides: slides,
                       resolveMediaUrl: _api.resolveMediaUrl,
                       onTapSlide: _showChannelDetails,
-                      showChannelName: true,
-                      showChannelLogo: false,
-                      showPlayButton: true,
                     )
                   else
                     _emptyInline(
@@ -2606,11 +2603,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     slides: _channelBannerSlides,
     resolveMediaUrl: widget.resolveMediaUrl,
     onTapSlide: (_) => _openPlayer(),
-    showChannelName: false,
-    showChannelLogo: true,
-    showPlayButton: true,
     showPageIndicators: false,
-    onPlay: _openPlayer,
   );
 
   Widget _detailLogo(
