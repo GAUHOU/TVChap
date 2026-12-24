@@ -1199,23 +1199,34 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       top: 4,
                       right: 2,
                       child: Transform.rotate(
-                        angle: 0.35,
+                        angle: -0.28,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
+                            horizontal: 6,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
                             color: channel.isFree
-                                ? const Color(0xFF2E7D32)
-                                : const Color(0xFFC62828),
-                            borderRadius: BorderRadius.circular(4),
+                                ? const Color(0xFF248247)
+                                : const Color(0xFFD43B42),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              width: 1,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x26000000),
+                                blurRadius: 4,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
                           ),
                           child: Text(
                             channel.isFree ? 'Gratuite' : 'Payante',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 8,
+                              fontSize: 7.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1558,7 +1569,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             crossAxisCount: 3,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
-                            childAspectRatio: 1.08,
+                            childAspectRatio: 1.28,
                           ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) =>
@@ -1752,7 +1763,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 crossAxisCount: 3,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
-                                childAspectRatio: 1.08,
+                                childAspectRatio: 1.28,
                               ),
                           delegate: SliverChildBuilderDelegate(
                             (context, index) => _channelGridCard(channels[index]),
