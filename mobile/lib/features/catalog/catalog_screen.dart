@@ -141,11 +141,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
-  Future<void> _setFavorite(Channel channel, bool isFavorite) async {
+  Future<bool> _setFavorite(Channel channel, bool isFavorite) async {
     final token = AuthState.instance.accessToken;
-    if (token == null) {
+    if (token == null || token.isEmpty) {
       _showMessage('Connectez-vous pour gérer vos favoris.');
-      return;
+      return false;
     }
     try {
       if (isFavorite) {
@@ -160,7 +160,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           bearerToken: token,
         );
       }
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         if (isFavorite) {
           _favoriteChannelIds.add(channel.id);
@@ -180,10 +180,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
             ? 'Chaîne ajoutée aux favoris.'
             : 'Chaîne retirée des favoris.',
       );
+      return true;
     } on ApiException catch (error) {
       if (mounted) _showMessage(error.message);
+      return false;
     } on Object {
       if (mounted) _showMessage('La mise à jour des favoris a échoué.');
+      return false;
     }
   }
 
@@ -1196,7 +1199,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   if (showAccessBadge)
                     Positioned(
-                      top: 4,
+                      top: -8,
                       left: 2,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -2263,7 +2266,7 @@ class _ChannelDetailScreen extends StatefulWidget {
   final List<Channel> similarChannels;
   final bool isFavorite;
   final String Function(String) resolveMediaUrl;
-  final ValueChanged<bool> onFavoriteChanged;
+  final Future<bool> Function(bool isFavorite) onFavoriteChanged;
   final ValueChanged<Channel> onOpenChannel;
   final VoidCallback onOpenSubscriptions;
 
@@ -2273,8 +2276,29 @@ class _ChannelDetailScreen extends StatefulWidget {
 
 class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
   late bool _isFavorite = widget.isFavorite;
+  bool _favoriteSaving = false;
   bool _dataSaver = false;
   String _quality = 'Automatique';
+
+  @override
+  void didUpdateWidget(covariant _ChannelDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isFavorite != widget.isFavorite) {
+      _isFavorite = widget.isFavorite;
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (_favoriteSaving) return;
+    final nextValue = !_isFavorite;
+    setState(() => _favoriteSaving = true);
+    final saved = await widget.onFavoriteChanged(nextValue);
+    if (!mounted) return;
+    setState(() {
+      _favoriteSaving = false;
+      if (saved) _isFavorite = nextValue;
+    });
+  }
 
   void _showQualitySettings() {
     showModalBottomSheet<void>(
@@ -2391,9 +2415,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
         channel: widget.channel,
         api: widget.api,
         isFavorite: _isFavorite,
-        onFavoriteChanged: (isFavorite) {
-          setState(() => _isFavorite = isFavorite);
-          widget.onFavoriteChanged(isFavorite);
+        onFavoriteChanged: (isFavorite) async {
+          final saved = await widget.onFavoriteChanged(isFavorite);
+          if (saved && mounted) setState(() => _isFavorite = isFavorite);
+          return saved;
         },
         onOpenSubscriptions: widget.onOpenSubscriptions,
       ),
@@ -2601,10 +2626,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                 width: double.infinity,
                 height: 50,
                 child: FilledButton.icon(
-                  onPressed: () {
-                    setState(() => _isFavorite = !_isFavorite);
-                    widget.onFavoriteChanged(_isFavorite);
-                  },
+                  onPressed: _favoriteSaving ? null : _toggleFavorite,
                   style: FilledButton.styleFrom(
                     backgroundColor: _blue,
                     foregroundColor: Colors.white,

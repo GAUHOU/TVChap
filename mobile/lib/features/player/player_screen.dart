@@ -30,7 +30,7 @@ class TvPlayerScreen extends StatefulWidget {
   final Channel channel;
   final ApiClient api;
   final bool isFavorite;
-  final ValueChanged<bool> onFavoriteChanged;
+  final Future<bool> Function(bool isFavorite) onFavoriteChanged;
   final VoidCallback onOpenSubscriptions;
 
   @override
@@ -60,6 +60,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
   bool _showQualityPanel = false;
   bool _dataSaver = false;
   bool _isFavorite = false;
+  bool _favoriteSaving = false;
   bool _trialEnded = false;
 
   static const _qualities = <String>[
@@ -1406,7 +1407,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
                         height: 42,
                       ),
                       padding: EdgeInsets.zero,
-                      onPressed: _toggleFavorite,
+                      onPressed: _favoriteSaving ? null : _toggleFavorite,
                       icon: TvChapIcon(
                         _isFavorite
                             ? TvChapIcons.heartFilled
@@ -1417,7 +1418,7 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
                     )
                   else
                     TextButton.icon(
-                      onPressed: _toggleFavorite,
+                      onPressed: _favoriteSaving ? null : _toggleFavorite,
                       icon: TvChapIcon(
                         _isFavorite
                             ? TvChapIcons.heartFilled
@@ -1529,9 +1530,16 @@ class _TvPlayerScreenState extends State<TvPlayerScreen> {
     },
   );
 
-  void _toggleFavorite() {
-    setState(() => _isFavorite = !_isFavorite);
-    widget.onFavoriteChanged(_isFavorite);
+  Future<void> _toggleFavorite() async {
+    if (_favoriteSaving) return;
+    final nextValue = !_isFavorite;
+    setState(() => _favoriteSaving = true);
+    final saved = await widget.onFavoriteChanged(nextValue);
+    if (!mounted) return;
+    setState(() {
+      _favoriteSaving = false;
+      if (saved) _isFavorite = nextValue;
+    });
   }
 
   Widget _channelLogo(Channel channel, {required double size}) {
