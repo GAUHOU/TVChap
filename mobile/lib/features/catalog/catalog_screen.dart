@@ -61,7 +61,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
       borderRadius: BorderRadius.circular(9),
       child: SizedBox(
         width: cardWidth,
-        height: 68,
+        height: 78,
         child: Column(
           children: [
             Stack(
@@ -69,7 +69,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
               children: [
                 Container(
                   width: cardWidth - 4,
-                  height: 36,
+                  height: 44,
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: TvChapPalette.surfaceRaised,
@@ -135,7 +135,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               widget.channel.name,
               maxLines: 2,
@@ -143,7 +143,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _navy,
-                fontSize: 9,
+                fontSize: 10,
                 height: 1,
                 fontWeight: FontWeight.w600,
               ),
@@ -1561,7 +1561,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
     }
     return SizedBox(
-      height: 72,
+      height: 84,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
@@ -2540,7 +2540,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     crossAxisCount: 3,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
-                    mainAxisExtent: 72,
+                    mainAxisExtent: 84,
                   ),
                   itemBuilder: (context, index) {
                     final similar = widget.similarChannels[index];
@@ -2828,7 +2828,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 72,
+                      height: 84,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: widget.similarChannels.length,
