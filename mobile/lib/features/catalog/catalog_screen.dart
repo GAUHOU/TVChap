@@ -1197,38 +1197,35 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   if (showAccessBadge)
                     Positioned(
                       top: 4,
-                      right: 2,
-                      child: Transform.rotate(
-                        angle: -0.28,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                      left: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: channel.isFree
+                              ? const Color(0xFF248247)
+                              : const Color(0xFFD43B42),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            width: 1,
                           ),
-                          decoration: BoxDecoration(
-                            color: channel.isFree
-                                ? const Color(0xFF248247)
-                                : const Color(0xFFD43B42),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              width: 1,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x26000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 1),
                             ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x26000000),
-                                blurRadius: 4,
-                                offset: Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            channel.isFree ? 'Gratuite' : 'Payante',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 7.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          ],
+                        ),
+                        child: Text(
+                          channel.isFree ? 'Gratuite' : 'Payante',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
