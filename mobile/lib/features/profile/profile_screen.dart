@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/ui/tvchap_header.dart';
 import '../../core/ui/tvchap_icons.dart';
 import '../../core/ui/tvchap_palette.dart';
+import '../../core/ui/tvchap_see_all_button.dart';
 import '../../core/ui/tvchap_skeleton.dart';
 import '../auth/auth_widgets.dart';
 import '../auth/auth_state.dart';
@@ -2833,15 +2834,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           if (action != null)
-            TextButton(
+            TvChapSeeAllButton(
+              label: action,
               onPressed: onTap,
-              child: Text(
-                action,
-                style: TextStyle(
-                  color: _profileBlue,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              color: _profileBlue,
             ),
         ],
       );

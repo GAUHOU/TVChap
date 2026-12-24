@@ -8,6 +8,7 @@ import '../../core/ui/tvchap_icons.dart';
 import '../../core/ui/tvchap_skeleton.dart';
 import '../../core/ui/tvchap_colors.dart';
 import '../../core/ui/tvchap_palette.dart';
+import '../../core/ui/tvchap_see_all_button.dart';
 import '../player/player_screen.dart';
 import 'catalog_models.dart';
 import 'catalog_repository.dart';
@@ -20,6 +21,136 @@ Color get _blue => TvChapPalette.primary;
 Color get _page => TvChapPalette.background;
 Color get _line => TvChapPalette.outline;
 Color get _muted => TvChapPalette.muted;
+
+class _CompactChannelCard extends StatefulWidget {
+  const _CompactChannelCard({
+    required this.channel,
+    required this.resolveMediaUrl,
+    required this.onTap,
+  });
+
+  final Channel channel;
+  final String Function(String) resolveMediaUrl;
+  final VoidCallback onTap;
+
+  @override
+  State<_CompactChannelCard> createState() => _CompactChannelCardState();
+}
+
+class _CompactChannelCardState extends State<_CompactChannelCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final logoPath = widget.channel.logoUrl?.trim();
+    final logoUrl = logoPath == null || logoPath.isEmpty
+        ? null
+        : widget.resolveMediaUrl(logoPath);
+    final badgeColor = widget.channel.isFree
+        ? const Color(0xFF248247)
+        : const Color(0xFFD43B42);
+
+    return InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      borderRadius: BorderRadius.circular(9),
+      child: SizedBox(
+        width: 90,
+        height: 98,
+        child: Column(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 86,
+                  height: 52,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: TvChapPalette.surfaceRaised,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _focused ? _blue : _line,
+                      width: _focused ? 1.5 : 1,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: logoUrl == null
+                      ? Text(
+                          widget.channel.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: _navy,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        )
+                      : Image.network(
+                          logoUrl,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Text(
+                            widget.channel.name,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _navy,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    child: Text(
+                      widget.channel.isFree ? 'Gratuite' : 'Payante',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              widget.channel.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 10,
+                height: 1.05,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
@@ -1051,20 +1182,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       ),
       if (onSeeAll != null)
-        TextButton.icon(
-          onPressed: onSeeAll,
-          style: TextButton.styleFrom(
-            foregroundColor: _navy,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-          ),
-          iconAlignment: IconAlignment.end,
-          icon: TvChapIcon(TvChapIcons.arrowForward, color: _blue, size: 15),
-          label: Text(
-            'Voir tout',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-        ),
+        TvChapSeeAllButton(onPressed: onSeeAll, color: _blue),
     ],
   );
 
@@ -1088,17 +1206,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
             ),
-            TextButton(
+            TvChapSeeAllButton(
               onPressed: _openFreeChannelsPage,
-              style: TextButton.styleFrom(
-                foregroundColor: _blue,
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-              ),
-              child: const Text(
-                'Voir tout',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
+              color: _blue,
             ),
           ],
         ),
@@ -1452,71 +1562,21 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
     }
     return SizedBox(
-      height: 88,
+      height: 104,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 7),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) => _recommendedChannelCard(picks[index]),
       ),
     );
   }
 
-  Widget _recommendedChannelCard(Channel channel) {
-    final focused = _focusedChannelGridId == channel.id;
-    return InkWell(
-      onTap: () => _showChannelDetails(channel),
-      onFocusChange: (hasFocus) {
-        if (hasFocus && _focusedChannelGridId != channel.id) {
-          setState(() => _focusedChannelGridId = channel.id);
-        } else if (!hasFocus && _focusedChannelGridId == channel.id) {
-          setState(() => _focusedChannelGridId = null);
-        }
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(
-        width: 70,
-        child: Column(
-          children: [
-            Container(
-              width: 68,
-              height: 44,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: TvChapPalette.surfaceRaised,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                  color: focused ? _blue : _line,
-                  width: focused ? 1.4 : 1,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: _channelLogo(
-                channel,
-                size: 34,
-                width: 56,
-                height: 32,
-                radius: 3,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              channel.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _navy,
-                fontSize: 9,
-                height: 1.05,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _recommendedChannelCard(Channel channel) => _CompactChannelCard(
+    channel: channel,
+    resolveMediaUrl: _api.resolveMediaUrl,
+    onTap: () => _showChannelDetails(channel),
+  );
 
   List<Channel> get _recommendedChannels {
     final sameCountry = _countryChannels;
@@ -2438,6 +2498,71 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     });
   }
 
+  void _showAllSimilarChannels() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          height: MediaQuery.sizeOf(context).height * .72,
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          decoration: BoxDecoration(
+            color: TvChapPalette.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _line,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Chaînes similaires',
+                style: TextStyle(
+                  color: _navy,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: GridView.builder(
+                  itemCount: widget.similarChannels.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    mainAxisExtent: 102,
+                  ),
+                  itemBuilder: (context, index) {
+                    final similar = widget.similarChannels[index];
+                    return _CompactChannelCard(
+                      channel: similar,
+                      resolveMediaUrl: widget.resolveMediaUrl,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        widget.onOpenChannel(similar);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showQualitySettings() {
     showModalBottomSheet<void>(
       context: context,
@@ -2696,60 +2821,24 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                             ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {},
-                          child: Text('Voir tout →'),
+                        TvChapSeeAllButton(
+                          onPressed: _showAllSimilarChannels,
+                          color: _blue,
                         ),
                       ],
                     ),
                     SizedBox(
-                      height: 82,
+                      height: 104,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: widget.similarChannels.length,
-                        separatorBuilder: (_, _) => SizedBox(width: 9),
+                        separatorBuilder: (_, _) => SizedBox(width: 8),
                         itemBuilder: (context, index) {
                           final similar = widget.similarChannels[index];
-                          return InkWell(
+                          return _CompactChannelCard(
+                            channel: similar,
+                            resolveMediaUrl: widget.resolveMediaUrl,
                             onTap: () => widget.onOpenChannel(similar),
-                            borderRadius: BorderRadius.circular(13),
-                            child: Container(
-                              width: 88,
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: TvChapPalette.surface,
-                                border: Border.all(color: _line),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: _detailLogo(similar, height: 42),
-                                  ),
-                                  Container(
-                                    width: double.infinity,
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: similar.isFree
-                                          ? const Color(0xFFD8F5DF)
-                                          : const Color(0xFFDCE8FF),
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                    child: Text(
-                                      similar.isFree ? 'Gratuite' : 'Payante',
-                                      style: TextStyle(
-                                        color: _navy,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           );
                         },
                       ),
