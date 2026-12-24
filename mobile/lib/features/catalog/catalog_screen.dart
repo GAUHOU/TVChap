@@ -1162,33 +1162,68 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               ),
               alignment: Alignment.center,
-              child: logoUrl == null
-                  ? Text(
-                      channel.name,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    )
-                  : Image.network(
-                      logoUrl,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Text(
-                        channel.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Center(
+                    child: logoUrl == null
+                        ? Text(
+                            channel.name,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _navy,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        : Image.network(
+                            logoUrl,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Text(
+                              channel.name,
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                  ),
+                  if (showAccessBadge)
+                    Positioned(
+                      top: 4,
+                      right: 2,
+                      child: Transform.rotate(
+                        angle: 0.35,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: channel.isFree
+                                ? const Color(0xFF2E7D32)
+                                : const Color(0xFFC62828),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            channel.isFree ? 'Gratuite' : 'Payante',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 6),
@@ -1203,28 +1238,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
               fontWeight: FontWeight.w500,
             ),
           ),
-          if (showAccessBadge) ...[
-            const SizedBox(height: 3),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: channel.isFree
-                    ? const Color(0xFFE8F5E9)
-                    : const Color(0xFFFDECEA),
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(
-                channel.isFree ? 'Gratuite' : 'Payante',
-                style: TextStyle(
-                  color: channel.isFree
-                      ? const Color(0xFF26733C)
-                      : const Color(0xFFC62828),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1742,10 +1755,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                 childAspectRatio: 1.08,
                               ),
                           delegate: SliverChildBuilderDelegate(
-                            (context, index) => _channelGridCard(
-                              channels[index],
-                              showAccessBadge: true,
-                            ),
+                            (context, index) => _channelGridCard(channels[index]),
                             childCount: channels.length,
                           ),
                         ),
