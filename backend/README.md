@@ -9,7 +9,7 @@ API initiale en FastAPI, avec PostgreSQL asynchrone et migrations Alembic.
 - Modèles de pays, chaînes et catégories avec association plusieurs-à-plusieurs.
 - Endpoints publics en lecture seule pour les pays, catégories et chaînes actives.
 - Filtres par pays, catégorie, statut gratuit et nom de chaîne.
-- Administration initiale du catalogue et règle d'au moins deux chaînes gratuites actives avant activation d'un pays.
+- Administration initiale du catalogue et règle d'au moins une chaîne gratuite active avant activation d'un pays.
 - Forfaits tarifaires initiaux du cahier et sessions de lecture/essai contrôlées par le serveur.
 - Profil utilisateur, favoris persistants et historique effaçable alimenté par les sessions serveur terminées.
 - Migrations PostgreSQL Alembic.

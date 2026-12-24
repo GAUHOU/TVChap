@@ -31,7 +31,7 @@ from app.schemas.catalog import (
 )
 
 router = APIRouter(prefix="/admin/catalog", tags=["catalog administration"])
-MIN_ACTIVE_FREE_CHANNELS_FOR_COUNTRY = 2
+MIN_ACTIVE_FREE_CHANNELS_FOR_COUNTRY = 1
 MAX_ACTIVE_FREE_CHANNELS_PER_COUNTRY = 5
 logger = logging.getLogger(__name__)
 AdminDep = Annotated[User, Depends(require_admin)]
@@ -164,7 +164,7 @@ async def create_country(payload: CountryCreate, _: AdminDep, session: SessionDe
     if payload.is_active:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Créez le pays inactif, configurez au moins deux chaînes gratuites actives, puis activez-le.",
+            detail="Créez le pays inactif, configurez au moins une chaîne gratuite active, puis activez-le.",
         )
     country = Country(**payload.model_dump())
     session.add(country)
@@ -490,8 +490,8 @@ async def activate_country(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
-                "Pour activer ce pays, il faut au moins deux chaînes gratuites "
-                f"actives. Nombre actuel : {count}."
+                "Pour activer ce pays, il faut au moins une chaîne gratuite active. "
+                f"Nombre actuel : {count}."
             ),
         )
     country.is_active = True
