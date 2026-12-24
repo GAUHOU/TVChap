@@ -61,7 +61,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
       borderRadius: BorderRadius.circular(9),
       child: SizedBox(
         width: cardWidth,
-        height: 82,
+        height: 85,
         child: Column(
           children: [
             Stack(
@@ -69,7 +69,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
               children: [
                 Container(
                   width: cardWidth - 4,
-                  height: 46,
+                  height: 48,
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: TvChapPalette.surfaceRaised,
@@ -1561,7 +1561,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       );
     }
     return SizedBox(
-      height: 88,
+      height: 92,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: picks.length,
@@ -2540,7 +2540,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     crossAxisCount: 3,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
-                    mainAxisExtent: 88,
+                    mainAxisExtent: 92,
                   ),
                   itemBuilder: (context, index) {
                     final similar = widget.similarChannels[index];
@@ -2828,7 +2828,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
-                      height: 88,
+                      height: 92,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: widget.similarChannels.length,
