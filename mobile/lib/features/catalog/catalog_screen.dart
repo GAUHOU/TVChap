@@ -1200,7 +1200,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   if (showAccessBadge)
                     Positioned(
                       top: -8,
-                      left: 2,
+                      left: -8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
@@ -1882,20 +1882,144 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _historyTile(Channel channel, Map<String, dynamic> item) => Padding(
-    padding: const EdgeInsets.only(bottom: 5),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _channelTile(channel),
-        Padding(
-          padding: const EdgeInsets.only(left: 62, bottom: 8),
-          child: Text(
-            'Regardée le ${_formatCatalogDate(item['started_at'] as String?)} · ${_formatCatalogDuration(item['duration_seconds'])}',
-            style: TextStyle(color: _muted, fontSize: 10),
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: InkWell(
+      onTap: () => _showChannelDetails(channel),
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _historyThumbnail(channel, item['duration_seconds']),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  channel.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    channel.country.name,
+                    ...channel.categories.map((category) => category.name),
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _muted, fontSize: 10),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Regardée le ${_formatCatalogDate(item['started_at'] as String?)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _muted, fontSize: 10),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    _paymentBadge(channel.isFree),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Durée : ${_formatCatalogDuration(item['duration_seconds'])}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: _muted, fontSize: 10),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
+  );
+
+  Widget _historyThumbnail(Channel channel, dynamic durationSeconds) {
+    final banner = channel.bannerUrls.isEmpty
+        ? null
+        : _api.resolveMediaUrl(channel.bannerUrls.first);
+    final logoPath = channel.logoUrl?.trim();
+    final logo = logoPath == null || logoPath.isEmpty
+        ? null
+        : _api.resolveMediaUrl(logoPath);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 124,
+        height: 76,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              color: TvChapPalette.surfaceRaised,
+              alignment: Alignment.center,
+              child: banner != null
+                  ? Image.network(
+                      banner,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _historyLogoFallback(logo),
+                    )
+                  : _historyLogoFallback(logo),
+            ),
+            const Center(
+              child: Icon(
+                Icons.play_circle_fill_rounded,
+                color: Color(0xCCFFFFFF),
+                size: 25,
+              ),
+            ),
+            Positioned(
+              right: 4,
+              bottom: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xCC111827),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  _formatPlaybackDuration(durationSeconds),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _historyLogoFallback(String? logoUrl) => Center(
+    child: logoUrl == null
+        ? Text(
+            'TV',
+            style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+          )
+        : Image.network(
+            logoUrl,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Text(
+              'TV',
+              style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+            ),
+          ),
   );
 
   void _openRecommendations() => setState(() {
@@ -2234,6 +2358,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final minutes = seconds ~/ 60;
     if (minutes < 60) return '$minutes min';
     return '${minutes ~/ 60} h ${minutes % 60} min';
+  }
+
+  String _formatPlaybackDuration(dynamic value) {
+    final seconds = value is num ? value.toInt() : 0;
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remainingSeconds = seconds % 60;
+    final minutePart = minutes.toString().padLeft(2, '0');
+    final secondPart = remainingSeconds.toString().padLeft(2, '0');
+    return hours > 0
+        ? '$hours:$minutePart:$secondPart'
+        : '$minutes:$secondPart';
   }
 
   String _flag(String code) {
