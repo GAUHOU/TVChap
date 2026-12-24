@@ -805,7 +805,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
             onRefresh: () => _loadCatalog(loadCountries: true),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 SizedBox(height: 8),
                 if (_error != null)
@@ -838,7 +838,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     'Recommandées pour vous',
                     onSeeAll: _openRecommendations,
                   ),
-                  SizedBox(height: 10),
+                  SizedBox(height: 16),
                   _recommendationPreview(),
                 ],
               ],
@@ -1187,7 +1187,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   );
 
   Widget _freeChannelsHomeSection(List<Channel> channels) => Container(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+    padding: const EdgeInsets.fromLTRB(0, 16, 0, 18),
     decoration: BoxDecoration(
       color: TvChapPalette.surface,
     ),
@@ -1233,7 +1233,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
             itemCount: channels.length < 6 ? channels.length : 6,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 3,
-              crossAxisSpacing: 11,
+              crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               childAspectRatio: 1.28,
             ),
@@ -1712,7 +1712,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   )
                 else ...[
                   _sectionTitle('★  Recommandées pour vous'),
-                  SizedBox(height: 10),
+                  SizedBox(height: 16),
                   if (slides.isNotEmpty)
                     HeroMirrorCarousel(
                       slides: slides,
@@ -2827,6 +2827,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       height: 104,
                       child: ListView.separated(
