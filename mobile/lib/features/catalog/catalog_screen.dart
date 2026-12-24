@@ -49,6 +49,9 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
     final badgeColor = widget.channel.isFree
         ? const Color(0xFF248247)
         : const Color(0xFFD43B42);
+    final cardWidth = ((MediaQuery.sizeOf(context).width - 32 - 24) / 3.5)
+        .clamp(78.0, 120.0)
+        .toDouble();
 
     return InkWell(
       onTap: widget.onTap,
@@ -57,7 +60,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
       },
       borderRadius: BorderRadius.circular(9),
       child: SizedBox(
-        width: 90,
+        width: cardWidth,
         height: 98,
         child: Column(
           children: [
@@ -65,7 +68,7 @@ class _CompactChannelCardState extends State<_CompactChannelCard> {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 86,
+                  width: cardWidth - 4,
                   height: 52,
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
@@ -1188,9 +1191,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _freeChannelsHomeSection(List<Channel> channels) => Container(
     padding: const EdgeInsets.fromLTRB(0, 16, 0, 18),
-    decoration: BoxDecoration(
-      color: TvChapPalette.surface,
-    ),
+    decoration: BoxDecoration(color: _page),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2963,10 +2964,10 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
       Expanded(
         child: Material(
           color: _page,
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(8),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(8),
             child: Container(
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 7),
@@ -2998,7 +2999,7 @@ class _ChannelDetailScreenState extends State<_ChannelDetailScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
     decoration: BoxDecoration(
       color: TvChapPalette.surfaceRaised,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(8),
     ),
     child: Text(
       label,
